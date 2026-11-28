@@ -16,6 +16,7 @@ class APIKey(models.Model):
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='api_keys')
     name = models.CharField(max_length=100, help_text='e.g. Production, Website, Testing')
+    raw_key = models.CharField(max_length=128, blank=True, default='')
     key_hash = models.CharField(max_length=64, unique=True)  # SHA256 hash
     key_prefix = models.CharField(max_length=8)  # first 8 chars shown in dashboard
     document_ids = models.JSONField(default=list, blank=True, help_text='Documents linked to this key/widget')

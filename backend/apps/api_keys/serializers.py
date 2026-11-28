@@ -23,7 +23,7 @@ class APIKeySerializer(serializers.ModelSerializer):
     class Meta:
         model = APIKey
         fields = [
-            'id', 'name', 'key_prefix', 'document_ids', 'is_active',
+            'id', 'name', 'key_prefix', 'raw_key', 'document_ids', 'is_active',
             'total_requests', 'last_used_at', 'created_at', 'widget_config'
         ]
         read_only_fields = fields

@@ -17,6 +17,13 @@ class APIKeyViewSet(viewsets.GenericViewSet):
     @action(detail=False, methods=['get'])
     def list_keys(self, request):
         keys = self.get_queryset()
+        for k in keys:
+            if not k.raw_key:
+                raw, hashed, prefix = APIKey.generate_key()
+                k.raw_key = raw
+                k.key_hash = hashed
+                k.key_prefix = prefix
+                k.save(update_fields=['raw_key', 'key_hash', 'key_prefix'])
         serializer = APIKeySerializer(keys, many=True)
         return Response(serializer.data)
 

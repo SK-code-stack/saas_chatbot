@@ -1,28 +1,26 @@
+'use client'
+
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 export const useThemeStore = create(
   persist(
     (set, get) => ({
-      isDark: true,
-      toggle: () => {
-        const next = !get().isDark
-        set({ isDark: next })
-        if (next) {
-          document.documentElement.classList.add('dark')
-        } else {
-          document.documentElement.classList.remove('dark')
+      darkMode: false,
+      toggleDarkMode: () => {
+        const next = !get().darkMode
+        set({ darkMode: next })
+        if (typeof document !== 'undefined') {
+          document.documentElement.classList.toggle('dark', next)
         }
       },
-      init: () => {
-        const { isDark } = get()
-        if (isDark) {
-          document.documentElement.classList.add('dark')
-        } else {
-          document.documentElement.classList.remove('dark')
+      initTheme: () => {
+        const { darkMode } = get()
+        if (typeof document !== 'undefined') {
+          document.documentElement.classList.toggle('dark', darkMode)
         }
       },
     }),
-    { name: 'chatti-theme' }
+    { name: 'chattiai-theme' }
   )
 )

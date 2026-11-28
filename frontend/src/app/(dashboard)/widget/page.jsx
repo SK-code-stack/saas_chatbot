@@ -1,0 +1,534 @@
+'use client'
+
+import { Suspense, useEffect, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
+import toast from 'react-hot-toast'
+import { Copy, Send, X, Save } from 'lucide-react'
+import api, { API_BASE_URL } from '../../../lib/api'
+
+const DEFAULT_CFG = {
+  bot_name: 'AI Assistant',
+  welcome_message: 'Hi! How can I help you today?',
+  light_primary_color: '#2563EB',
+  light_secondary_color: '#F8FAFC',
+  dark_primary_color: '#3B82F6',
+  dark_secondary_color: '#14171D',
+  force_dark_mode: false,
+  allow_user_toggle: true,
+  icon_emoji: '🤖',
+  position: 'bottom-right',
+  system_prompt: '',
+}
+
+function WidgetStudioInner() {
+  const searchParams = useSearchParams()
+  const botParam = searchParams.get('bot')
+
+  const [bots, setBots] = useState([])
+  const [selectedBotId, setSelectedBotId] = useState('')
+  const [cfg, setCfg] = useState(DEFAULT_CFG)
+  const [saving, setSaving] = useState(false)
+
+  const [widgetTab, setWidgetTab] = useState('branding')
+  const [widgetPreviewDark, setWidgetPreviewDark] = useState(false)
+  const [widgetChatOpen, setWidgetChatOpen] = useState(true)
+  const [widgetInput, setWidgetInput] = useState('')
+  const [widgetMessages, setWidgetMessages] = useState([
+    { role: 'assistant', text: DEFAULT_CFG.welcome_message },
+  ])
+
+  useEffect(() => {
+    api
+      .get('/api/keys/list_keys/')
+      .then((res) => {
+        const list = Array.isArray(res.data)
+          ? res.data
+          : res.data.results || []
+        setBots(list)
+        if (list.length > 0) {
+          const initial =
+            list.find((b) => String(b.id) === String(botParam)) || list[0]
+          setSelectedBotId(String(initial.id))
+        }
+      })
+      .catch(() => toast.error('Failed to load chatbots'))
+  }, [botParam])
+
+  useEffect(() => {
+    if (!selectedBotId) return
+    api
+      .get(`/api/keys/${selectedBotId}/widget-config/`)
+      .then((res) => {
+        const merged = { ...DEFAULT_CFG, ...res.data }
+        setCfg(merged)
+        setWidgetMessages([
+          { role: 'assistant', text: merged.welcome_message },
+        ])
+      })
+      .catch(() => {})
+  }, [selectedBotId])
+
+  const selectedBot = bots.find((b) => String(b.id) === String(selectedBotId))
+
+  const handleSaveConfig = async () => {
+    if (!selectedBotId) return
+    setSaving(true)
+    try {
+      await api.put(`/api/keys/${selectedBotId}/widget-config/`, cfg)
+      toast.success('Widget configuration published!')
+    } catch {
+      toast.error('Failed to save widget configuration')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const scriptTag = selectedBot
+    ? `<script src="${API_BASE_URL}/widget.js" data-key-id="${selectedBot.id}" data-api-url="${API_BASE_URL}" async></script>`
+    : ''
+
+  const copyText = (text, label) => {
+    if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {})
+    toast.success(label)
+  }
+
+  const isPreviewDark = cfg.force_dark_mode || widgetPreviewDark
+  const activePrimary = isPreviewDark
+    ? cfg.dark_primary_color
+    : cfg.light_primary_color
+  const activeSecondary = isPreviewDark
+    ? cfg.dark_secondary_color
+    : cfg.light_secondary_color
+
+  return (
+    <div className="space-y-6">
+      {/* Top Chatbot Selector Bar */}
+      <div className="p-4 rounded-xl bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span className="text-xs font-semibold text-[#2563EB]">
+            STEP 3 OF 3 · PER-CHATBOT WIDGET CUSTOMIZER
+          </span>
+          <p className="text-xs text-[#6B7280] mt-0.5">
+            Select any chatbot from your workspace to customize its unique
+            theme, colors, and embed script independently.
+          </p>
+        </div>
+        <div className="flex items-center gap-2.5">
+          <label className="text-xs font-medium text-[#6B7280] shrink-0">
+            Active Chatbot:
+          </label>
+          <select
+            value={selectedBotId}
+            onChange={(e) => setSelectedBotId(e.target.value)}
+            className="px-3.5 py-2 rounded-lg bg-[#F8F9FA] dark:bg-[#0C0E12] border border-[#E2E8F0] dark:border-[#232730] text-sm font-medium focus:outline-none focus:border-[#2563EB]"
+          >
+            {bots.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name} ({(b.document_ids || []).length} docs)
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="grid lg:grid-cols-12 gap-6">
+        {/* Left Configuration Panel */}
+        <div className="lg:col-span-6 rounded-xl bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] shadow-sm overflow-hidden flex flex-col justify-between">
+          <div>
+            <div className="grid grid-cols-4 border-b border-[#E2E8F0] dark:border-[#232730] text-xs font-medium">
+              {[
+                { id: 'branding', label: 'Branding' },
+                { id: 'colors', label: 'Colors & Theme' },
+                { id: 'behavior', label: 'Behavior' },
+                { id: 'embed', label: 'Embed Code' },
+              ].map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setWidgetTab(t.id)}
+                  className={`py-3 text-center border-b-2 transition-colors ${
+                    widgetTab === t.id
+                      ? 'border-[#2563EB] text-[#2563EB] font-semibold'
+                      : 'border-transparent text-[#6B7280]'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="p-6 space-y-5">
+              {widgetTab === 'branding' && (
+                <>
+                  <div>
+                    <label className="block text-xs font-medium mb-1.5">
+                      Widget Display Name
+                    </label>
+                    <input
+                      type="text"
+                      value={cfg.bot_name}
+                      onChange={(e) =>
+                        setCfg((c) => ({ ...c, bot_name: e.target.value }))
+                      }
+                      className="w-full px-3.5 py-2 rounded-lg bg-[#F8F9FA] dark:bg-[#0C0E12] border border-[#E2E8F0] dark:border-[#232730] text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1.5">
+                      Welcome Message
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={cfg.welcome_message}
+                      onChange={(e) => {
+                        const val = e.target.value
+                        setCfg((c) => ({ ...c, welcome_message: val }))
+                        setWidgetMessages([{ role: 'assistant', text: val }])
+                      }}
+                      className="w-full px-3.5 py-2 rounded-lg bg-[#F8F9FA] dark:bg-[#0C0E12] border border-[#E2E8F0] dark:border-[#232730] text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1.5">
+                      Launcher Avatar Emoji
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {['🤖', '💬', '⚡', '💼', '🛡️', '📚'].map((em) => (
+                        <button
+                          key={em}
+                          type="button"
+                          onClick={() =>
+                            setCfg((c) => ({ ...c, icon_emoji: em }))
+                          }
+                          className={`w-10 h-10 rounded-lg text-lg border flex items-center justify-center ${
+                            cfg.icon_emoji === em
+                              ? 'border-[#2563EB] bg-[#2563EB]/10'
+                              : 'border-[#E2E8F0] dark:border-[#232730]'
+                          }`}
+                        >
+                          {em}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {widgetTab === 'colors' && (
+                <>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-medium mb-1.5">
+                        Light Mode Primary
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          value={cfg.light_primary_color}
+                          onChange={(e) =>
+                            setCfg((c) => ({
+                              ...c,
+                              light_primary_color: e.target.value,
+                            }))
+                          }
+                          className="w-9 h-9 rounded cursor-pointer border-0"
+                        />
+                        <span className="font-mono text-xs">
+                          {cfg.light_primary_color}
+                        </span>
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1.5">
+                        Dark Mode Primary
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          value={cfg.dark_primary_color}
+                          onChange={(e) =>
+                            setCfg((c) => ({
+                              ...c,
+                              dark_primary_color: e.target.value,
+                            }))
+                          }
+                          className="w-9 h-9 rounded cursor-pointer border-0"
+                        />
+                        <span className="font-mono text-xs">
+                          {cfg.dark_primary_color}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3 pt-2">
+                    <label className="flex items-center justify-between text-xs font-medium">
+                      <span>Force Dark Mode</span>
+                      <input
+                        type="checkbox"
+                        checked={cfg.force_dark_mode}
+                        onChange={(e) =>
+                          setCfg((c) => ({
+                            ...c,
+                            force_dark_mode: e.target.checked,
+                          }))
+                        }
+                        className="rounded accent-[#2563EB]"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between text-xs font-medium">
+                      <span>Allow Visitor Theme Toggle</span>
+                      <input
+                        type="checkbox"
+                        checked={cfg.allow_user_toggle}
+                        onChange={(e) =>
+                          setCfg((c) => ({
+                            ...c,
+                            allow_user_toggle: e.target.checked,
+                          }))
+                        }
+                        className="rounded accent-[#2563EB]"
+                      />
+                    </label>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium mb-1.5">
+                      Screen Position
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {['bottom-right', 'bottom-left'].map((pos) => (
+                        <button
+                          key={pos}
+                          type="button"
+                          onClick={() =>
+                            setCfg((c) => ({ ...c, position: pos }))
+                          }
+                          className={`py-2 px-3 rounded-lg border text-xs font-medium capitalize ${
+                            cfg.position === pos
+                              ? 'border-[#2563EB] bg-[#2563EB]/10 text-[#2563EB]'
+                              : 'border-[#E2E8F0] dark:border-[#232730]'
+                          }`}
+                        >
+                          {pos.replace('-', ' ')}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {widgetTab === 'behavior' && (
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-medium mb-1.5">
+                      System Prompt for {selectedBot?.name || 'Chatbot'}
+                    </label>
+                    <textarea
+                      rows={5}
+                      value={cfg.system_prompt || ''}
+                      onChange={(e) =>
+                        setCfg((c) => ({ ...c, system_prompt: e.target.value }))
+                      }
+                      className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8F9FA] dark:bg-[#0C0E12] border border-[#E2E8F0] dark:border-[#232730] text-xs leading-relaxed"
+                    />
+                  </div>
+                  <p className="text-xs text-[#6B7280]">
+                    Grounded against {(selectedBot?.document_ids || []).length}{' '}
+                    linked Knowledge Base document(s).
+                  </p>
+                </div>
+              )}
+
+              {widgetTab === 'embed' && (
+                <div className="space-y-4">
+                  <p className="text-xs text-[#6B7280]">
+                    Paste this 1-line snippet before the closing{' '}
+                    <code className="font-mono">&lt;/body&gt;</code> tag on your
+                    website:
+                  </p>
+                  <pre className="p-3.5 rounded-lg bg-[#0C0E12] text-slate-200 font-mono text-xs overflow-x-auto border border-[#232730]">
+                    {scriptTag || 'Create an API key first to generate an embed tag.'}
+                  </pre>
+                  {scriptTag && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        copyText(scriptTag, 'Embed <script> tag copied!')
+                      }
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      Copy &lt;script&gt; Tag
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="p-4 border-t border-[#E2E8F0] dark:border-[#232730] bg-[#F8F9FA] dark:bg-[#0C0E12] flex items-center justify-between">
+            <span className="text-xs text-[#6B7280]">
+              {selectedBot ? `Editing ${selectedBot.name}` : 'No chatbot selected'}
+            </span>
+            <button
+              type="button"
+              disabled={!selectedBotId || saving}
+              onClick={handleSaveConfig}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 text-white text-xs font-medium"
+            >
+              <Save className="w-3.5 h-3.5" />
+              {saving ? 'Publishing...' : 'Publish Changes'}
+            </button>
+          </div>
+        </div>
+
+        {/* Right Live Interactive Preview */}
+        <div className="lg:col-span-6 rounded-xl border border-[#E2E8F0] dark:border-[#232730] bg-[#F1F5F9] dark:bg-[#090B0E] p-5 flex flex-col justify-between min-h-[500px] relative overflow-hidden">
+          <div className="flex items-center justify-between z-10">
+            <span className="text-xs font-medium text-[#6B7280]">
+              Live Preview · {selectedBot?.name || 'Widget'}
+            </span>
+            {cfg.allow_user_toggle && !cfg.force_dark_mode && (
+              <button
+                type="button"
+                onClick={() => setWidgetPreviewDark(!widgetPreviewDark)}
+                className="px-2.5 py-1 rounded-md bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] text-xs font-medium"
+              >
+                Preview: {isPreviewDark ? 'Dark' : 'Light'}
+              </button>
+            )}
+          </div>
+
+          <div
+            className={`mt-6 flex flex-col ${
+              cfg.position === 'bottom-left' ? 'items-start' : 'items-end'
+            }`}
+          >
+            {widgetChatOpen && (
+              <div
+                style={{ backgroundColor: activeSecondary }}
+                className={`w-full max-w-sm rounded-2xl shadow-xl border overflow-hidden mb-3 ${
+                  isPreviewDark
+                    ? 'border-slate-800 text-slate-100'
+                    : 'border-slate-200 text-slate-900'
+                }`}
+              >
+                <div
+                  style={{ backgroundColor: activePrimary }}
+                  className="px-4 py-3.5 text-white flex items-center justify-between"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span className="text-lg">{cfg.icon_emoji}</span>
+                    <div>
+                      <div className="text-sm font-semibold leading-tight">
+                        {cfg.bot_name}
+                      </div>
+                      <div className="text-[11px] opacity-85">
+                        Grounded in {(selectedBot?.document_ids || []).length}{' '}
+                        docs
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setWidgetChatOpen(false)}
+                    className="opacity-80 hover:opacity-100"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="p-4 space-y-3 h-60 overflow-y-auto text-xs">
+                  {widgetMessages.map((m, i) => (
+                    <div
+                      key={i}
+                      className={`flex ${
+                        m.role === 'user' ? 'justify-end' : 'justify-start'
+                      }`}
+                    >
+                      <div
+                        style={
+                          m.role === 'user'
+                            ? { backgroundColor: activePrimary, color: '#fff' }
+                            : undefined
+                        }
+                        className={`px-3.5 py-2.5 rounded-xl max-w-[82%] leading-relaxed ${
+                          m.role === 'user'
+                            ? ''
+                            : isPreviewDark
+                            ? 'bg-slate-800 text-slate-100'
+                            : 'bg-white border border-slate-200 text-slate-800'
+                        }`}
+                      >
+                        {m.text}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    if (!widgetInput.trim()) return
+                    const q = widgetInput.trim()
+                    setWidgetInput('')
+                    setWidgetMessages((prev) => [
+                      ...prev,
+                      { role: 'user', text: q },
+                      {
+                        role: 'assistant',
+                        text: `Preview response for "${q}". Live visitors will receive RAG answers from ${
+                          selectedBot?.name || 'your chatbot'
+                        }.`,
+                      },
+                    ])
+                  }}
+                  className={`p-2.5 border-t flex gap-2 ${
+                    isPreviewDark ? 'border-slate-800' : 'border-slate-200'
+                  }`}
+                >
+                  <input
+                    type="text"
+                    value={widgetInput}
+                    onChange={(e) => setWidgetInput(e.target.value)}
+                    placeholder="Ask a question..."
+                    className={`flex-1 px-3 py-1.5 rounded-lg text-xs focus:outline-none ${
+                      isPreviewDark
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-white border border-slate-200 text-slate-900'
+                    }`}
+                  />
+                  <button
+                    type="submit"
+                    style={{ backgroundColor: activePrimary }}
+                    className="p-2 rounded-lg text-white"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                  </button>
+                </form>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setWidgetChatOpen(!widgetChatOpen)}
+              style={{ backgroundColor: activePrimary }}
+              className="w-12 h-12 rounded-full text-white shadow-lg flex items-center justify-center text-xl hover:scale-105 transition-transform"
+            >
+              {cfg.icon_emoji}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default function WidgetStudioPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-sm text-[#6B7280]">Loading Widget Studio...</div>}>
+      <WidgetStudioInner />
+    </Suspense>
+  )
+}
