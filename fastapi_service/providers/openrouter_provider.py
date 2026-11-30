@@ -19,6 +19,11 @@ from core.config import settings
 from .base import BaseProvider
 from typing import Optional
 
+_http_client = httpx.Client(
+    timeout=20.0,
+    limits=httpx.Limits(max_keepalive_connections=20, max_connections=50),
+)
+
 
 class OpenRouterProvider(BaseProvider):
 
@@ -56,7 +61,7 @@ class OpenRouterProvider(BaseProvider):
         for _ in range(len(self.models)):
             model = self._next_model()
             try:
-                response = httpx.post(
+                response = _http_client.post(
                     f"{self.base_url}/chat/completions",
                     headers={
                         "Authorization": f"Bearer {self.api_key}",

@@ -14,19 +14,23 @@ import {
   Trash2,
   AlertCircle,
 } from 'lucide-react'
-import api from '../../../lib/api'
+import api, { cachedGet, invalidateCache } from '../../../lib/api'
+import OvalSkeletonLoader from '../../../components/OvalSkeletonLoader'
+import { useDashboardNav } from '../../../components/DashboardNavContext'
 
 export default function DocumentsPage() {
+  const { navigateTab } = useDashboardNav()
   const [documents, setDocuments] = useState([])
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
   const [docSearch, setDocSearch] = useState('')
   const [isDragging, setIsDragging] = useState(false)
 
-  const fetchDocuments = async () => {
+  const fetchDocuments = async (force = false) => {
     try {
-      const res = await api.get('/api/documents/')
-      setDocuments(Array.isArray(res.data) ? res.data : res.data.results || [])
+      if (force) invalidateCache('/api/documents/')
+      const data = await cachedGet('/api/documents/')
+      setDocuments(Array.isArray(data) ? data : data.results || [])
     } catch {
       toast.error('Failed to load documents')
     } finally {
@@ -57,12 +61,13 @@ export default function DocumentsPage() {
       }
     }
     setUploading(false)
-    fetchDocuments()
+    fetchDocuments(true)
   }
 
   const handleDelete = async (id) => {
     try {
       await api.delete(`/api/documents/${id}/`)
+      invalidateCache('/api/documents/')
       setDocuments((prev) => prev.filter((d) => d.id !== id))
       toast.success('Document removed from Knowledge Base.')
     } catch {
@@ -89,13 +94,14 @@ export default function DocumentsPage() {
             chatbot without recreating API keys.
           </p>
         </div>
-        <Link
-          href="/chatbots"
+        <button
+          type="button"
+          onClick={() => navigateTab('/chatbots')}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium shrink-0"
         >
           Next: Select Docs in Chatbot
           <ArrowRight className="w-3.5 h-3.5" />
-        </Link>
+        </button>
       </div>
 
       {/* Drag & Drop Upload Zone */}
@@ -175,8 +181,8 @@ export default function DocumentsPage() {
             <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#232730] text-xs">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-[#6B7280]">
-                    Loading documents...
+                  <td colSpan={7} className="p-0">
+                    <OvalSkeletonLoader variant="table" fullScreen={false} />
                   </td>
                 </tr>
               ) : filteredDocs.length === 0 ? (
@@ -232,12 +238,13 @@ export default function DocumentsPage() {
                         : '—'}
                     </td>
                     <td className="py-3.5 px-4 text-right space-x-2">
-                      <Link
-                        href="/chatbots"
+                      <button
+                        type="button"
+                        onClick={() => navigateTab('/chatbots')}
                         className="px-2.5 py-1 rounded-md border border-[#E2E8F0] dark:border-[#232730] hover:border-[#2563EB] text-[11px] font-medium"
                       >
                         Bind to Bot
-                      </Link>
+                      </button>
                       <button
                         type="button"
                         onClick={() => handleDelete(doc.id)}

@@ -5,8 +5,19 @@ import { useEffect, useRef, useState } from 'react'
 export default function InteractiveRobot3D({ darkMode }) {
   const containerRef = useRef(null)
   const darkModeRef = useRef(darkMode)
-  darkModeRef.current = darkMode
+  const spinRef = useRef({ active: false, startTime: 0, visualDark: darkMode })
   const [webglError, setWebglError] = useState(false)
+
+  useEffect(() => {
+    if (darkModeRef.current !== darkMode) {
+      darkModeRef.current = darkMode
+      spinRef.current = {
+        active: true,
+        startTime: performance.now(),
+        visualDark: !darkMode,
+      }
+    }
+  }, [darkMode])
 
   useEffect(() => {
     const container = containerRef.current
@@ -144,8 +155,8 @@ export default function InteractiveRobot3D({ darkMode }) {
         scene.add(fillLight)
 
         const shellMat = new THREE.MeshPhysicalMaterial({
-          color: darkModeRef.current ? 0xe2e8f0 : 0xdbe3ee,
-          metalness: 0.14,
+          color: darkModeRef.current ? 0x222428 : 0xe2e8f0,
+          metalness: 0.18,
           roughness: 0.24,
           clearcoat: 0.65,
           clearcoatRoughness: 0.18,
@@ -154,7 +165,7 @@ export default function InteractiveRobot3D({ darkMode }) {
         })
 
         const trimMat = new THREE.MeshStandardMaterial({
-          color: darkModeRef.current ? 0x64748b : 0x94a3b8,
+          color: darkModeRef.current ? 0x3a3d45 : 0x94a3b8,
           metalness: 0.65,
           roughness: 0.28,
           normalMap,
@@ -162,7 +173,7 @@ export default function InteractiveRobot3D({ darkMode }) {
         })
 
         const jointMat = new THREE.MeshStandardMaterial({
-          color: darkModeRef.current ? 0x1e293b : 0x334155,
+          color: darkModeRef.current ? 0x16171a : 0x334155,
           metalness: 0.55,
           roughness: 0.35,
         })
@@ -420,27 +431,29 @@ export default function InteractiveRobot3D({ darkMode }) {
         scene.add(orbitGroup)
 
         const envBodyMat = new THREE.MeshStandardMaterial({
-          color: darkModeRef.current ? 0x1e293b : 0x0f172a,
-          roughness: 0.32,
-          metalness: 0.28,
+          color: 0x2563eb,
+          emissive: 0x1d4ed8,
+          emissiveIntensity: 0.25,
+          roughness: 0.28,
+          metalness: 0.15,
         })
         const envFlapMat = new THREE.MeshStandardMaterial({
           color: 0x1d4ed8,
-          emissive: 0x1e3a8a,
-          emissiveIntensity: 0.3,
-          roughness: 0.3,
+          emissive: 0x1e40af,
+          emissiveIntensity: 0.35,
+          roughness: 0.25,
         })
         const bubbleBodyMat = new THREE.MeshStandardMaterial({
-          color: 0x1e3a8a,
-          emissive: 0x172554,
-          emissiveIntensity: 0.25,
-          roughness: 0.28,
-          metalness: 0.2,
+          color: 0x2563eb,
+          emissive: 0x1d4ed8,
+          emissiveIntensity: 0.28,
+          roughness: 0.25,
+          metalness: 0.15,
         })
         const bubbleDotMat = new THREE.MeshStandardMaterial({
-          color: 0xbfdbfe,
-          emissive: 0x60a5fa,
-          emissiveIntensity: 0.45,
+          color: 0xffffff,
+          emissive: 0xe0f2fe,
+          emissiveIntensity: 0.65,
         })
 
         const createEnvelopeIcon = () => {
@@ -572,10 +585,28 @@ export default function InteractiveRobot3D({ darkMode }) {
 
           const t = clock.getElapsedTime()
 
-          shellMat.color.setHex(darkModeRef.current ? 0xe2e8f0 : 0xdbe3ee)
-          trimMat.color.setHex(darkModeRef.current ? 0x64748b : 0x94a3b8)
-          jointMat.color.setHex(darkModeRef.current ? 0x1e293b : 0x334155)
-          envBodyMat.color.setHex(darkModeRef.current ? 0x1e293b : 0x0f172a)
+          // Fast 360° Y-axis spin synced with light/dark theme transition (~380ms)
+          let visualDark = darkModeRef.current
+          if (spinRef.current.active) {
+            const elapsed = performance.now() - spinRef.current.startTime
+            const duration = 380
+            const p = Math.min(1, elapsed / duration)
+            const eased =
+              p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2
+            robotRoot.rotation.y = eased * Math.PI * 2
+            visualDark = p >= 0.35 ? darkModeRef.current : spinRef.current.visualDark
+            if (p >= 1) {
+              spinRef.current.active = false
+              robotRoot.rotation.y = 0
+              visualDark = darkModeRef.current
+            }
+          } else {
+            robotRoot.rotation.y = 0
+          }
+
+          shellMat.color.setHex(visualDark ? 0x222428 : 0xe2e8f0)
+          trimMat.color.setHex(visualDark ? 0x3a3d45 : 0x94a3b8)
+          jointMat.color.setHex(visualDark ? 0x16171a : 0x334155)
 
           const targetSmile = pointer.hovered ? 1 : 0
           smileProgress += (targetSmile - smileProgress) * 0.12

@@ -11,7 +11,7 @@ import {
   FileText,
   X,
 } from 'lucide-react'
-import api from '../../../lib/api'
+import api, { cachedGet, invalidateCache } from '../../../lib/api'
 
 export default function ChatPlaygroundPage() {
   const [sessions, setSessions] = useState([])
@@ -28,16 +28,16 @@ export default function ChatPlaygroundPage() {
 
   useEffect(() => {
     Promise.all([
-      api.get('/api/chatbot/sessions/'),
-      api.get('/api/documents/'),
+      cachedGet('/api/chatbot/sessions/'),
+      cachedGet('/api/documents/'),
     ])
-      .then(([sessRes, docRes]) => {
-        const sessList = Array.isArray(sessRes.data)
-          ? sessRes.data
-          : sessRes.data.results || []
-        const docList = Array.isArray(docRes.data)
-          ? docRes.data
-          : docRes.data.results || []
+      .then(([sessData, docData]) => {
+        const sessList = Array.isArray(sessData)
+          ? sessData
+          : sessData.results || []
+        const docList = Array.isArray(docData)
+          ? docData
+          : docData.results || []
         setSessions(sessList)
         setDocuments(docList)
         if (sessList.length > 0) {
@@ -77,6 +77,7 @@ export default function ChatPlaygroundPage() {
         title: res.data.title,
         document_ids: res.data.document_ids,
       }
+      invalidateCache('/api/chatbot/sessions/')
       setSessions((prev) => [created, ...prev])
       setActiveSessionId(created.id)
       setNewSessionModalOpen(false)

@@ -1,5 +1,11 @@
 import requests
+from requests.adapters import HTTPAdapter
 from django.conf import settings
+
+_session = requests.Session()
+_adapter = HTTPAdapter(pool_connections=10, pool_maxsize=20)
+_session.mount('http://', _adapter)
+_session.mount('https://', _adapter)
 
 
 class ChatbotService:
@@ -14,17 +20,15 @@ class ChatbotService:
                 'chat_history': chat_history or [],
                 'top_k': top_k,
             }
-            print("[ChatbotService] Sending payload:", payload)  # debug
 
-            response = requests.post(
+            response = _session.post(
                 f"{settings.FASTAPI_URL}/chat/ask",
                 json=payload,
                 headers={
                     'x-internal-secret': settings.FASTAPI_INTERNAL_SECRET
                 },
-                timeout=30
+                timeout=30,
             )
-            print("[ChatbotService] FastAPI response:", response.status_code, response.text)  # debug
             response.raise_for_status()
             return response.json()
 

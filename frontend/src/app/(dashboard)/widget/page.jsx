@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import toast from 'react-hot-toast'
 import { Copy, Send, X, Save } from 'lucide-react'
-import api, { API_BASE_URL } from '../../../lib/api'
+import api, { API_BASE_URL, cachedGet, invalidateCache } from '../../../lib/api'
 
 const DEFAULT_CFG = {
   bot_name: 'AI Assistant',
@@ -22,7 +22,11 @@ const DEFAULT_CFG = {
 
 function WidgetStudioInner() {
   const searchParams = useSearchParams()
-  const botParam = searchParams.get('bot')
+  const botParam =
+    searchParams.get('bot') ||
+    (typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('bot')
+      : null)
 
   const [bots, setBots] = useState([])
   const [selectedBotId, setSelectedBotId] = useState('')
@@ -38,12 +42,9 @@ function WidgetStudioInner() {
   ])
 
   useEffect(() => {
-    api
-      .get('/api/keys/list_keys/')
-      .then((res) => {
-        const list = Array.isArray(res.data)
-          ? res.data
-          : res.data.results || []
+    cachedGet('/api/keys/list_keys/')
+      .then((data) => {
+        const list = Array.isArray(data) ? data : data.results || []
         setBots(list)
         if (list.length > 0) {
           const initial =
@@ -56,10 +57,9 @@ function WidgetStudioInner() {
 
   useEffect(() => {
     if (!selectedBotId) return
-    api
-      .get(`/api/keys/${selectedBotId}/widget-config/`)
-      .then((res) => {
-        const merged = { ...DEFAULT_CFG, ...res.data }
+    cachedGet(`/api/keys/${selectedBotId}/widget-config/`)
+      .then((data) => {
+        const merged = { ...DEFAULT_CFG, ...data }
         setCfg(merged)
         setWidgetMessages([
           { role: 'assistant', text: merged.welcome_message },
@@ -75,6 +75,7 @@ function WidgetStudioInner() {
     setSaving(true)
     try {
       await api.put(`/api/keys/${selectedBotId}/widget-config/`, cfg)
+      invalidateCache(`/api/keys/${selectedBotId}/widget-config/`)
       toast.success('Widget configuration published!')
     } catch {
       toast.error('Failed to save widget configuration')

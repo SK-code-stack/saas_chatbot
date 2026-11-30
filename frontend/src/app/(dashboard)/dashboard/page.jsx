@@ -12,9 +12,9 @@ import {
   CartesianGrid,
   Tooltip,
 } from 'recharts'
-import api from '../../../lib/api'
+import { cachedGet } from '../../../lib/api'
 import { useThemeStore } from '../../../store/themeStore'
-import ScrollReveal from '../../../components/ScrollReveal'
+import { useDashboardNav } from '../../../components/DashboardNavContext'
 
 const FALLBACK_CHART = [
   { name: '00:00', messages: 0 },
@@ -28,6 +28,7 @@ const FALLBACK_CHART = [
 
 export default function DashboardOverviewPage() {
   const { darkMode } = useThemeStore()
+  const { navigateTab } = useDashboardNav()
   const [mounted, setMounted] = useState(false)
   const [overview, setOverview] = useState(null)
   const [documents, setDocuments] = useState([])
@@ -36,18 +37,15 @@ export default function DashboardOverviewPage() {
 
   useEffect(() => {
     setMounted(true)
-    api.get('/api/chatbot/overview/').then((r) => setOverview(r.data)).catch(() => {})
-    api
-      .get('/api/documents/')
-      .then((r) => setDocuments(Array.isArray(r.data) ? r.data : r.data.results || []))
+    cachedGet('/api/chatbot/overview/').then(setOverview).catch(() => {})
+    cachedGet('/api/documents/')
+      .then((d) => setDocuments(Array.isArray(d) ? d : d.results || []))
       .catch(() => {})
-    api
-      .get('/api/chatbot/sessions/')
-      .then((r) => setSessions(Array.isArray(r.data) ? r.data : r.data.results || []))
+    cachedGet('/api/chatbot/sessions/')
+      .then((d) => setSessions(Array.isArray(d) ? d : d.results || []))
       .catch(() => {})
-    api
-      .get('/api/billing/subscription/')
-      .then((r) => setSubscription(r.data))
+    cachedGet('/api/billing/subscription/', 60000)
+      .then(setSubscription)
       .catch(() => {})
   }, [])
 
@@ -104,23 +102,24 @@ export default function DashboardOverviewPage() {
             } reqs`,
             icon: Zap,
           },
-        ].map((stat, idx) => {
+        ].map((stat) => {
           const Icon = stat.icon
           return (
-            <ScrollReveal key={stat.label} variant="fade-up" delay={idx * 70}>
-              <div className="p-5 rounded-xl bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300">
-                <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs font-medium text-[#6B7280]">
-                    {stat.label}
-                  </span>
-                  <div className="w-8 h-8 rounded-lg bg-[#2563EB]/10 text-[#2563EB] flex items-center justify-center">
-                    <Icon className="w-4 h-4" />
-                  </div>
+            <div
+              key={stat.label}
+              className="p-5 rounded-xl bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300"
+            >
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-xs font-medium text-[#6B7280]">
+                  {stat.label}
+                </span>
+                <div className="w-8 h-8 rounded-lg bg-[#2563EB]/10 text-[#2563EB] flex items-center justify-center">
+                  <Icon className="w-4 h-4" />
                 </div>
-                <div className="text-2xl font-bold">{stat.value}</div>
-                <p className="text-xs text-[#6B7280] mt-1">{stat.sub}</p>
               </div>
-            </ScrollReveal>
+              <div className="text-2xl font-bold">{stat.value}</div>
+              <p className="text-xs text-[#6B7280] mt-1">{stat.sub}</p>
+            </div>
           )
         })}
       </div>
@@ -193,12 +192,13 @@ export default function DashboardOverviewPage() {
           <div className="p-5 rounded-xl bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] shadow-sm">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm font-semibold">Knowledge Base Files</h3>
-              <Link
-                href="/documents"
+              <button
+                type="button"
+                onClick={() => navigateTab('/documents')}
                 className="text-xs text-[#2563EB] hover:underline"
               >
                 View all
-              </Link>
+              </button>
             </div>
             <div className="space-y-3">
               {documents.length === 0 ? (
@@ -226,28 +226,30 @@ export default function DashboardOverviewPage() {
           <div className="p-5 rounded-xl bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] shadow-sm">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm font-semibold">Recent Chat Sessions</h3>
-              <Link
-                href="/chat"
+              <button
+                type="button"
+                onClick={() => navigateTab('/chat')}
                 className="text-xs text-[#2563EB] hover:underline"
               >
                 Open logs
-              </Link>
+              </button>
             </div>
             <div className="space-y-3">
               {sessions.length === 0 ? (
                 <p className="text-xs text-[#6B7280]">No chat sessions yet.</p>
               ) : (
                 sessions.slice(0, 3).map((s) => (
-                  <Link
+                  <button
                     key={s.id}
-                    href="/chat"
+                    type="button"
+                    onClick={() => navigateTab('/chat')}
                     className="block w-full text-left p-2.5 rounded-lg bg-[#F8F9FA] dark:bg-[#0C0E12] hover:border-[#2563EB] border border-transparent transition-colors"
                   >
                     <div className="text-xs font-medium truncate">{s.title}</div>
                     <div className="text-[11px] text-[#6B7280] mt-0.5">
                       {(s.document_ids || []).length} linked docs
                     </div>
-                  </Link>
+                  </button>
                 ))
               )}
             </div>

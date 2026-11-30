@@ -30,7 +30,14 @@ def _build_async_url(url: str) -> str:
 
 DATABASE_URL = _build_async_url(settings.DATABASE_URL)
 
-engine = create_async_engine(DATABASE_URL, echo=False)
+engine = create_async_engine(
+    DATABASE_URL,
+    echo=False,
+    pool_pre_ping=True,
+    pool_size=10,
+    max_overflow=20,
+    pool_recycle=300,
+)
 
 AsyncSessionLocal = sessionmaker(
     engine,

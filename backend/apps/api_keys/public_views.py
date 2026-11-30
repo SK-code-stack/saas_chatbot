@@ -55,6 +55,7 @@ class PublicChatView(APIView):
             )
 
         # Get or create session
+        session = None
         if session_id:
             try:
                 session = ChatSession.objects.get(id=session_id, user=request.user)
@@ -63,8 +64,9 @@ class PublicChatView(APIView):
                 )
                 chat_history.reverse()
             except ChatSession.DoesNotExist:
-                pass
-        else:
+                session = None
+
+        if session is None:
             session = ChatSession.objects.create(
                 user=request.user,
                 title=question[:50],
@@ -72,14 +74,7 @@ class PublicChatView(APIView):
                 system_prompt=system_prompt,
             )
 
-        # Save user message
-        ChatMessage.objects.create(
-            session=session,
-            role='user',
-            content=question,
-        )
-
-        # Call FastAPI RAG
+        # Call FastAPI RAG first so user doesn't wait for DB message writes
         try:
             result = ChatbotService.ask(
                 question=question,
@@ -90,13 +85,23 @@ class PublicChatView(APIView):
         except Exception as e:
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-        # Save assistant message
-        ChatMessage.objects.create(
-            session=session,
-            role='assistant',
-            content=result['answer'],
-            sources=result['sources'],
-        )
+        # Persist user + assistant messages in background so HTTP response returns immediately
+        import threading
+        def _save_messages():
+            try:
+                ChatMessage.objects.bulk_create([
+                    ChatMessage(session=session, role='user', content=question),
+                    ChatMessage(
+                        session=session,
+                        role='assistant',
+                        content=result['answer'],
+                        sources=result['sources'],
+                    ),
+                ])
+            except Exception:
+                pass
+
+        threading.Thread(target=_save_messages, daemon=True).start()
 
         return Response({
             'answer': result['answer'],

@@ -14,9 +14,12 @@ import {
   AlertTriangle,
   Trash2,
 } from 'lucide-react'
-import api, { API_BASE_URL } from '../../../lib/api'
+import api, { API_BASE_URL, cachedGet, invalidateCache } from '../../../lib/api'
+import OvalSkeletonLoader from '../../../components/OvalSkeletonLoader'
+import { useDashboardNav } from '../../../components/DashboardNavContext'
 
 export default function ChatbotsPage() {
+  const { navigateTab } = useDashboardNav()
   const [apiKeys, setApiKeys] = useState([])
   const [documents, setDocuments] = useState([])
   const [loading, setLoading] = useState(true)
@@ -34,18 +37,22 @@ export default function ChatbotsPage() {
   const [expandedSnippetBotId, setExpandedSnippetBotId] = useState(null)
   const [botSnippetLang, setBotSnippetLang] = useState('curl')
 
-  const loadData = async () => {
+  const loadData = async (force = false) => {
     try {
-      const [keysRes, docsRes] = await Promise.all([
-        api.get('/api/keys/list_keys/'),
-        api.get('/api/documents/'),
+      if (force) {
+        invalidateCache('/api/keys/')
+        invalidateCache('/api/documents/')
+      }
+      const [keysData, docsData] = await Promise.all([
+        cachedGet('/api/keys/list_keys/'),
+        cachedGet('/api/documents/'),
       ])
-      const keys = Array.isArray(keysRes.data)
-        ? keysRes.data
-        : keysRes.data.results || []
-      const docs = Array.isArray(docsRes.data)
-        ? docsRes.data
-        : docsRes.data.results || []
+      const keys = Array.isArray(keysData)
+        ? keysData
+        : keysData.results || []
+      const docs = Array.isArray(docsData)
+        ? docsData
+        : docsData.results || []
       setApiKeys(keys)
       setDocuments(docs)
       if (keys.length && !expandedSnippetBotId) {
@@ -84,7 +91,7 @@ export default function ChatbotsPage() {
       setNewBotPrompt('')
       setRevealedSecretKey(res.data.raw_key)
       toast.success('Chatbot & API key created')
-      loadData()
+      loadData(true)
     } catch (err) {
       toast.error(err.response?.data?.error || 'Could not create API key')
     }
@@ -105,7 +112,7 @@ export default function ChatbotsPage() {
       })
       setEditingBotId(null)
       toast.success('Chatbot Knowledge Base updated without rotating API key.')
-      loadData()
+      loadData(true)
     } catch {
       toast.error('Failed to update chatbot')
     }
@@ -114,6 +121,7 @@ export default function ChatbotsPage() {
   const handleDeleteBot = async (id) => {
     try {
       await api.delete(`/api/keys/${id}/delete_key/`)
+      invalidateCache('/api/keys/')
       setApiKeys((prev) => prev.filter((k) => k.id !== id))
       toast.success('Chatbot & API key deleted')
     } catch {
@@ -144,9 +152,7 @@ export default function ChatbotsPage() {
       </div>
 
       {loading ? (
-        <div className="p-12 text-center text-sm text-[#6B7280]">
-          Loading chatbots...
-        </div>
+        <OvalSkeletonLoader variant="cards" fullScreen={false} />
       ) : apiKeys.length === 0 ? (
         <div className="p-12 rounded-xl bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] text-center space-y-3">
           <p className="text-sm font-medium">No chatbots created yet</p>
@@ -258,13 +264,14 @@ export default function ChatbotsPage() {
                   <Edit3 className="w-3.5 h-3.5" />
                   Edit Knowledge Base
                 </button>
-                <Link
-                  href={`/widget?bot=${bot.id}`}
+                <button
+                  type="button"
+                  onClick={() => navigateTab(`/widget?bot=${bot.id}`)}
                   className="flex-1 py-2 px-3 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium inline-flex items-center justify-center gap-1.5"
                 >
                   <Palette className="w-3.5 h-3.5" />
                   Customize Theme
-                </Link>
+                </button>
                 <button
                   type="button"
                   onClick={() =>

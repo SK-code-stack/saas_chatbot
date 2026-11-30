@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { ExternalLink } from 'lucide-react'
-import api from '../../../lib/api'
+import api, { cachedGet } from '../../../lib/api'
+import OvalSkeletonLoader from '../../../components/OvalSkeletonLoader'
 
 export default function BillingPage() {
   const [plans, setPlans] = useState([])
@@ -12,12 +13,12 @@ export default function BillingPage() {
 
   useEffect(() => {
     Promise.all([
-      api.get('/api/billing/plans/'),
-      api.get('/api/billing/subscription/'),
+      cachedGet('/api/billing/plans/', 60000),
+      cachedGet('/api/billing/subscription/', 60000),
     ])
-      .then(([plansRes, subRes]) => {
-        setPlans(Array.isArray(plansRes.data) ? plansRes.data : [])
-        setSubscription(subRes.data)
+      .then(([plansData, subData]) => {
+        setPlans(Array.isArray(plansData) ? plansData : [])
+        setSubscription(subData)
       })
       .catch(() => {})
       .finally(() => setLoading(false))
@@ -91,9 +92,7 @@ export default function BillingPage() {
       </div>
 
       {loading ? (
-        <div className="p-8 text-center text-sm text-[#6B7280]">
-          Loading plans...
-        </div>
+        <OvalSkeletonLoader variant="cards" fullScreen={false} />
       ) : (
         <div className="grid md:grid-cols-3 gap-6">
           {plans.map((p) => {

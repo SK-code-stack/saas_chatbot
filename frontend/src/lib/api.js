@@ -49,4 +49,28 @@ api.interceptors.response.use(
   }
 )
 
+// Lightweight in-memory GET cache for instant dashboard tab navigation
+const _getCache = new Map()
+
+export async function cachedGet(url, ttlMs = 30000) {
+  const entry = _getCache.get(url)
+  const now = Date.now()
+  if (entry && now - entry.ts < ttlMs) {
+    return entry.data
+  }
+  const res = await api.get(url)
+  _getCache.set(url, { data: res.data, ts: now })
+  return res.data
+}
+
+export function invalidateCache(prefix = '') {
+  if (!prefix) {
+    _getCache.clear()
+    return
+  }
+  for (const key of _getCache.keys()) {
+    if (key.startsWith(prefix)) _getCache.delete(key)
+  }
+}
+
 export default api

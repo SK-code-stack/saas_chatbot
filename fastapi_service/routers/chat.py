@@ -1,3 +1,4 @@
+import asyncio
 from fastapi import APIRouter, Depends, HTTPException, Header
 from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel
@@ -50,9 +51,11 @@ async def ask(
     if not request.document_ids:
         raise HTTPException(status_code=400, detail='No documents provided')
 
-    # Step 1: Embed the question
+    # Step 1: Embed the question (non-blocking)
     try:
-        query_embedding = EmbeddingService.embed_query(request.question)
+        query_embedding = await asyncio.to_thread(
+            EmbeddingService.embed_query, request.question
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f'Embedding failed: {str(e)}')
 
@@ -77,9 +80,10 @@ async def ask(
     # Step 3: Build context from chunks
     context = SearchService.build_context(chunks)
 
-    # Step 4: Generate answer with Gemini
+    # Step 4: Generate answer with Gemini (non-blocking)
     try:
-        answer = LLMService.generate_response(
+        answer = await asyncio.to_thread(
+            LLMService.generate_response,
             question=request.question,
             context=context,
             system_prompt=request.system_prompt or "",

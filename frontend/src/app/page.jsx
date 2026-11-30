@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
+import toast from 'react-hot-toast'
 import {
   Menu,
   X,
@@ -14,6 +15,12 @@ import {
   Palette,
   CheckCircle2,
   Check,
+  ShieldCheck,
+  Zap,
+  Globe,
+  Mail,
+  MessageSquare,
+  Send,
 } from 'lucide-react'
 import BrandLogo from '../components/BrandLogo'
 import ThemeToggleButton from '../components/ThemeToggleButton'
@@ -37,6 +44,12 @@ export default function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [annualBilling, setAnnualBilling] = useState(true)
   const [landingSnippetTab, setLandingSnippetTab] = useState('curl')
+  const [contactForm, setContactForm] = useState({
+    name: '',
+    email: '',
+    topic: 'General Inquiry',
+    message: '',
+  })
 
   useEffect(() => {
     setMounted(true)
@@ -94,12 +107,18 @@ export default function LandingPage() {
             >
               Pricing
             </a>
-            <Link
-              href="/chatbots"
+            <a
+              href="#about"
               className="hover:text-[#111827] dark:hover:text-white transition-colors"
             >
-              Docs
-            </Link>
+              About
+            </a>
+            <a
+              href="#contact"
+              className="hover:text-[#111827] dark:hover:text-white transition-colors"
+            >
+              Contact
+            </a>
           </nav>
 
           <div className="hidden md:flex items-center gap-3">
@@ -172,6 +191,20 @@ export default function LandingPage() {
               className="block py-2 text-sm font-medium"
             >
               Pricing
+            </a>
+            <a
+              href="#about"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block py-2 text-sm font-medium"
+            >
+              About
+            </a>
+            <a
+              href="#contact"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block py-2 text-sm font-medium"
+            >
+              Contact
             </a>
             <div className="pt-2 flex gap-2">
               {mounted && isAuthenticated ? (
@@ -561,6 +594,223 @@ export default function LandingPage() {
                 </div>
               </ScrollReveal>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* About Section */}
+      <section
+        id="about"
+        className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24"
+      >
+        <div className="grid lg:grid-cols-12 gap-10 items-center">
+          <ScrollReveal variant="fade-right" className="lg:col-span-6 space-y-5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#2563EB]">
+              About ChattiAI
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
+              Built so every company can ship trustworthy, document-grounded AI
+            </h2>
+            <p className="text-sm sm:text-base text-[#4B5563] dark:text-[#9CA3AF] leading-relaxed">
+              Generic chatbots hallucinate. ChattiAI pairs high-recall
+              pgvector semantic search with strict tenant-level isolation so
+              every answer is anchored in your actual PDFs, spreadsheets, and
+              documentation—with exact page citations.
+            </p>
+            <div className="grid grid-cols-3 gap-4 pt-2">
+              {[
+                { value: '<150ms', label: 'Vector Search' },
+                { value: '99.9%', label: 'Uptime SLA' },
+                { value: 'AES-256', label: 'Data Encryption' },
+              ].map((stat) => (
+                <div
+                  key={stat.label}
+                  className="p-4 rounded-xl bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] shadow-sm"
+                >
+                  <div className="text-lg font-bold text-[#2563EB]">
+                    {stat.value}
+                  </div>
+                  <div className="text-xs text-[#6B7280] mt-0.5">
+                    {stat.label}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </ScrollReveal>
+
+          <ScrollReveal variant="fade-left" delay={100} className="lg:col-span-6 space-y-4">
+            {[
+              {
+                icon: ShieldCheck,
+                title: 'Strict Tenant Isolation',
+                desc: 'Every workspace, document chunk, and API key is scoped at the database query level so data never crosses boundaries.',
+              },
+              {
+                icon: Zap,
+                title: 'Multi-Provider LLM Routing',
+                desc: 'Automatic provider abstraction with low-latency inference and zero vendor lock-in.',
+              },
+              {
+                icon: Globe,
+                title: 'Deploy Anywhere in Minutes',
+                desc: 'Drop a single <script> tag onto any site or integrate our REST API directly into your backend or mobile app.',
+              },
+            ].map((item) => {
+              const Icon = item.icon
+              return (
+                <div
+                  key={item.title}
+                  className="p-5 rounded-xl bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 flex items-start gap-4"
+                >
+                  <div className="w-10 h-10 rounded-lg bg-[#2563EB]/10 text-[#2563EB] flex items-center justify-center shrink-0">
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-semibold mb-1">{item.title}</h3>
+                    <p className="text-xs text-[#4B5563] dark:text-[#9CA3AF] leading-relaxed">
+                      {item.desc}
+                    </p>
+                  </div>
+                </div>
+              )
+            })}
+          </ScrollReveal>
+        </div>
+      </section>
+
+      {/* Contact Us Section */}
+      <section
+        id="contact"
+        className="border-t border-[#E2E8F0] dark:border-[#232730] bg-white dark:bg-[#14171D] py-16 lg:py-24"
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid lg:grid-cols-12 gap-10">
+            <ScrollReveal variant="fade-right" className="lg:col-span-5 space-y-5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#2563EB]">
+                Contact Us
+              </p>
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
+                Have questions or need a custom enterprise plan?
+              </h2>
+              <p className="text-sm text-[#4B5563] dark:text-[#9CA3AF] leading-relaxed">
+                Reach out to our team for custom volume quotas, dedicated
+                deployments, or onboarding help. We respond within one business
+                day.
+              </p>
+
+              <div className="space-y-3 pt-2">
+                <div className="flex items-center gap-3 text-sm">
+                  <div className="w-9 h-9 rounded-lg bg-[#2563EB]/10 text-[#2563EB] flex items-center justify-center">
+                    <Mail className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="text-xs text-[#6B7280]">Email Support</div>
+                    <div className="font-medium">support@chattiai.com</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 text-sm">
+                  <div className="w-9 h-9 rounded-lg bg-[#2563EB]/10 text-[#2563EB] flex items-center justify-center">
+                    <MessageSquare className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="text-xs text-[#6B7280]">
+                      Sales & Enterprise
+                    </div>
+                    <div className="font-medium">sales@chattiai.com</div>
+                  </div>
+                </div>
+              </div>
+            </ScrollReveal>
+
+            <ScrollReveal variant="fade-left" delay={100} className="lg:col-span-7">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  toast.success(
+                    'Message received! Our team will get back to you shortly.'
+                  )
+                  setContactForm({
+                    name: '',
+                    email: '',
+                    topic: 'General Inquiry',
+                    message: '',
+                  })
+                }}
+                className="p-7 rounded-xl bg-[#F8F9FA] dark:bg-[#0C0E12] border border-[#E2E8F0] dark:border-[#232730] shadow-sm space-y-4"
+              >
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-medium mb-1.5">
+                      Full Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={contactForm.name}
+                      onChange={(e) =>
+                        setContactForm((f) => ({ ...f, name: e.target.value }))
+                      }
+                      placeholder="Alex Mercer"
+                      className="w-full px-3.5 py-2.5 rounded-lg bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] text-sm focus:outline-none focus:border-[#2563EB]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1.5">
+                      Work Email
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={contactForm.email}
+                      onChange={(e) =>
+                        setContactForm((f) => ({ ...f, email: e.target.value }))
+                      }
+                      placeholder="alex@company.com"
+                      className="w-full px-3.5 py-2.5 rounded-lg bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] text-sm focus:outline-none focus:border-[#2563EB]"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1.5">
+                    Topic
+                  </label>
+                  <select
+                    value={contactForm.topic}
+                    onChange={(e) =>
+                      setContactForm((f) => ({ ...f, topic: e.target.value }))
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-lg bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] text-sm focus:outline-none focus:border-[#2563EB]"
+                  >
+                    <option value="General Inquiry">General Inquiry</option>
+                    <option value="Enterprise Plan">Enterprise Plan</option>
+                    <option value="API & Integration">API & Integration</option>
+                    <option value="Technical Support">Technical Support</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1.5">
+                    Message
+                  </label>
+                  <textarea
+                    rows={4}
+                    required
+                    value={contactForm.message}
+                    onChange={(e) =>
+                      setContactForm((f) => ({ ...f, message: e.target.value }))
+                    }
+                    placeholder="Tell us about your use case or question..."
+                    className="w-full px-3.5 py-2.5 rounded-lg bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] text-sm focus:outline-none focus:border-[#2563EB]"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-medium shadow-sm hover:shadow-md transition-all"
+                >
+                  <Send className="w-4 h-4" />
+                  Send Message
+                </button>
+              </form>
+            </ScrollReveal>
           </div>
         </div>
       </section>

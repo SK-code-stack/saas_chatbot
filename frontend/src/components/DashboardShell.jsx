@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
@@ -19,10 +19,21 @@ import {
 } from 'lucide-react'
 import BrandLogo from './BrandLogo'
 import ThemeToggleButton from './ThemeToggleButton'
-import ScrollReveal from './ScrollReveal'
+import OvalSkeletonLoader from './OvalSkeletonLoader'
+import { DashboardNavContext } from './DashboardNavContext'
 import { useThemeStore } from '../store/themeStore'
 import { useAuthStore } from '../store/authStore'
-import api from '../lib/api'
+import { cachedGet } from '../lib/api'
+
+// All dashboard tabs loaded in the same client bundle for 0ms instant switching
+import DashboardOverviewPage from '../app/(dashboard)/dashboard/page'
+import DocumentsPage from '../app/(dashboard)/documents/page'
+import ChatbotsPage from '../app/(dashboard)/chatbots/page'
+import WidgetStudioPage from '../app/(dashboard)/widget/page'
+import ChatPlaygroundPage from '../app/(dashboard)/chat/page'
+import BillingPage from '../app/(dashboard)/billing/page'
+import BillingSuccessPage from '../app/(dashboard)/billing/success/page'
+import SettingsPage from '../app/(dashboard)/settings/page'
 
 const NAV_ITEMS = [
   { href: '/dashboard', label: 'Overview', icon: LayoutDashboard },
@@ -34,15 +45,50 @@ const NAV_ITEMS = [
   { href: '/settings', label: 'Settings', icon: Settings },
 ]
 
-export default function DashboardShell({ children }) {
+function normalizeTabPath(path) {
+  if (!path) return '/dashboard'
+  const clean = path.split('?')[0]
+  if (clean.startsWith('/billing/success')) return '/billing/success'
+  if (clean.startsWith('/billing')) return '/billing'
+  if (clean.startsWith('/documents')) return '/documents'
+  if (clean.startsWith('/chatbots')) return '/chatbots'
+  if (clean.startsWith('/widget')) return '/widget'
+  if (clean.startsWith('/chat')) return '/chat'
+  if (clean.startsWith('/settings')) return '/settings'
+  return '/dashboard'
+}
+
+export default function DashboardShell() {
   const pathname = usePathname()
   const router = useRouter()
   const { darkMode, toggleDarkMode } = useThemeStore()
   const { user, isAuthenticated, initialized, logout } = useAuthStore()
 
+  const [activePath, setActivePath] = useState(() => normalizeTabPath(pathname))
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
   const [subscription, setSubscription] = useState(null)
+
+  useEffect(() => {
+    setActivePath(normalizeTabPath(pathname))
+  }, [pathname])
+
+  useEffect(() => {
+    const onPopState = () => {
+      setActivePath(normalizeTabPath(window.location.pathname))
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
+
+  const navigateTab = useCallback((targetUrl) => {
+    const nextPath = normalizeTabPath(targetUrl)
+    setActivePath(nextPath)
+    setMobileSidebarOpen(false)
+    if (typeof window !== 'undefined' && window.location.pathname + window.location.search !== targetUrl) {
+      window.history.pushState(null, '', targetUrl)
+    }
+  }, [])
 
   useEffect(() => {
     if (initialized && !isAuthenticated) {
@@ -52,24 +98,18 @@ export default function DashboardShell({ children }) {
 
   useEffect(() => {
     if (!isAuthenticated) return
-    api
-      .get('/api/billing/subscription/')
-      .then((res) => setSubscription(res.data))
+    cachedGet('/api/billing/subscription/', 60000)
+      .then((data) => setSubscription(data))
       .catch(() => {})
   }, [isAuthenticated])
 
   if (!initialized || !isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-[#F8F9FA] dark:bg-[#0C0E12] flex items-center justify-center text-sm text-[#6B7280]">
-        Loading workspace...
-      </div>
-    )
+    return <OvalSkeletonLoader variant="dashboard" />
   }
 
   const currentNav =
-    NAV_ITEMS.find((n) => pathname?.startsWith(n.href)) || {
-      label: 'Workspace',
-    }
+    NAV_ITEMS.find((n) => activePath === n.href) ||
+    (activePath === '/billing/success' ? { label: 'Billing' } : { label: 'Workspace' })
 
   const initials =
     ((user?.first_name?.[0] || '') + (user?.last_name?.[0] || '')).toUpperCase() ||
@@ -83,185 +123,222 @@ export default function DashboardShell({ children }) {
     router.push('/login')
   }
 
+  const renderActiveTab = () => {
+    switch (activePath) {
+      case '/documents':
+        return <DocumentsPage />
+      case '/chatbots':
+        return <ChatbotsPage />
+      case '/widget':
+        return <WidgetStudioPage />
+      case '/chat':
+        return <ChatPlaygroundPage />
+      case '/billing':
+        return <BillingPage />
+      case '/billing/success':
+        return <BillingSuccessPage />
+      case '/settings':
+        return <SettingsPage />
+      case '/dashboard':
+      default:
+        return <DashboardOverviewPage />
+    }
+  }
+
   return (
-    <div className="min-h-screen bg-[#F8F9FA] dark:bg-[#0C0E12] text-[#111827] dark:text-[#F3F4F6] flex">
-      {/* Desktop Collapsible Sidebar */}
-      <aside
-        className={`hidden lg:flex flex-col justify-between border-r border-[#E2E8F0] dark:border-[#232730] bg-white dark:bg-[#14171D] transition-all duration-200 shrink-0 ${
-          sidebarCollapsed ? 'w-20' : 'w-60'
-        }`}
-      >
-        <div>
-          <div className="h-16 px-4 border-b border-[#E2E8F0] dark:border-[#232730] flex items-center justify-between">
-            {sidebarCollapsed ? (
-              <Link
-                href="/"
-                className="font-bold text-base text-[#2563EB] mx-auto"
+    <DashboardNavContext.Provider value={{ activePath, navigateTab }}>
+      <div className="min-h-screen bg-[#F8F9FA] dark:bg-[#0C0E12] text-[#111827] dark:text-[#F3F4F6] flex">
+        {/* Desktop Collapsible Sidebar */}
+        <aside
+          className={`hidden lg:flex flex-col justify-between border-r border-[#E2E8F0] dark:border-[#232730] bg-white dark:bg-[#14171D] transition-all duration-200 shrink-0 ${
+            sidebarCollapsed ? 'w-20' : 'w-60'
+          }`}
+        >
+          <div>
+            <div className="h-16 px-4 border-b border-[#E2E8F0] dark:border-[#232730] flex items-center justify-between">
+              {sidebarCollapsed ? (
+                <Link
+                  href="/"
+                  className="font-bold text-base text-[#2563EB] mx-auto"
+                >
+                  CA
+                </Link>
+              ) : (
+                <BrandLogo size="sm" href="/" />
+              )}
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+                className="p-1.5 rounded-lg text-[#6B7280] hover:bg-[#F8F9FA] dark:hover:bg-[#0C0E12]"
+                aria-label="Collapse sidebar"
               >
-                CA
-              </Link>
-            ) : (
-              <BrandLogo size="sm" href="/" />
-            )}
-            <button
-              type="button"
-              onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-              className="p-1.5 rounded-lg text-[#6B7280] hover:bg-[#F8F9FA] dark:hover:bg-[#0C0E12]"
-              aria-label="Collapse sidebar"
-            >
-              <ChevronLeft
-                className={`w-4 h-4 transition-transform ${
-                  sidebarCollapsed ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
+                <ChevronLeft
+                  className={`w-4 h-4 transition-transform ${
+                    sidebarCollapsed ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+            </div>
+
+            <nav className="p-3 space-y-1">
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon
+                const active =
+                  activePath === item.href ||
+                  (item.href === '/billing' && activePath === '/billing/success')
+                return (
+                  <button
+                    key={item.href}
+                    type="button"
+                    onClick={() => navigateTab(item.href)}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium transition-colors ${
+                      active
+                        ? 'bg-[#2563EB] text-white'
+                        : 'text-[#4B5563] dark:text-[#9CA3AF] hover:bg-[#F8F9FA] dark:hover:bg-[#0C0E12]'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    {!sidebarCollapsed && <span>{item.label}</span>}
+                  </button>
+                )
+              })}
+            </nav>
           </div>
 
-          <nav className="p-3 space-y-1">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon
-              const active = pathname?.startsWith(item.href)
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium transition-colors ${
-                    active
-                      ? 'bg-[#2563EB] text-white'
-                      : 'text-[#4B5563] dark:text-[#9CA3AF] hover:bg-[#F8F9FA] dark:hover:bg-[#0C0E12]'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  {!sidebarCollapsed && <span>{item.label}</span>}
-                </Link>
-              )
-            })}
-          </nav>
-        </div>
-
-        <div className="p-3 border-t border-[#E2E8F0] dark:border-[#232730]">
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs text-[#6B7280] hover:text-[#DC2626]"
-          >
-            <LogOut className="w-4 h-4 shrink-0" />
-            {!sidebarCollapsed && <span>Sign Out</span>}
-          </button>
-        </div>
-      </aside>
-
-      {/* Mobile Drawer Sidebar */}
-      {mobileSidebarOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div
-            onClick={() => setMobileSidebarOpen(false)}
-            className="fixed inset-0 bg-black/40"
-          />
-          <div className="relative w-64 bg-white dark:bg-[#14171D] p-4 flex flex-col justify-between z-10">
-            <div>
-              <div className="flex items-center justify-between pb-4 border-b border-[#E2E8F0] dark:border-[#232730]">
-                <BrandLogo
-                  size="sm"
-                  href="/"
-                  onClick={() => {
-                    setMobileSidebarOpen(false)
-                    router.push('/')
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => setMobileSidebarOpen(false)}
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-              <nav className="mt-4 space-y-1">
-                {NAV_ITEMS.map((item) => {
-                  const Icon = item.icon
-                  const active = pathname?.startsWith(item.href)
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setMobileSidebarOpen(false)}
-                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium ${
-                        active
-                          ? 'bg-[#2563EB] text-white'
-                          : 'text-[#4B5563] dark:text-[#9CA3AF]'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4" />
-                      <span>{item.label}</span>
-                    </Link>
-                  )
-                })}
-              </nav>
-            </div>
+          <div className="p-3 border-t border-[#E2E8F0] dark:border-[#232730]">
             <button
               type="button"
               onClick={handleLogout}
-              className="flex items-center gap-3 px-3 py-2 rounded-lg text-xs text-[#6B7280] hover:text-[#DC2626]"
+              className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs text-[#6B7280] hover:text-[#DC2626]"
             >
-              <LogOut className="w-4 h-4" />
-              <span>Sign Out</span>
+              <LogOut className="w-4 h-4 shrink-0" />
+              {!sidebarCollapsed && <span>Sign Out</span>}
             </button>
           </div>
-        </div>
-      )}
+        </aside>
 
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 px-4 sm:px-6 border-b border-[#E2E8F0] dark:border-[#232730] bg-white dark:bg-[#14171D] flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setMobileSidebarOpen(true)}
-              className="lg:hidden p-2 rounded-lg border border-[#E2E8F0] dark:border-[#232730]"
-            >
-              <Menu className="w-4 h-4" />
-            </button>
-            <div className="flex items-center gap-2 text-sm">
-              <span className="text-[#6B7280] hidden sm:inline">
-                {user?.company_name || user?.email}
-              </span>
-              <ChevronRight className="w-4 h-4 text-[#6B7280] hidden sm:inline" />
-              <h1 className="font-semibold">{currentNav.label}</h1>
+        {/* Mobile Drawer Sidebar */}
+        {mobileSidebarOpen && (
+          <div className="fixed inset-0 z-50 lg:hidden flex">
+            <div
+              onClick={() => setMobileSidebarOpen(false)}
+              className="fixed inset-0 bg-black/40"
+            />
+            <div className="relative w-64 bg-white dark:bg-[#14171D] p-4 flex flex-col justify-between z-10">
+              <div>
+                <div className="flex items-center justify-between pb-4 border-b border-[#E2E8F0] dark:border-[#232730]">
+                  <BrandLogo
+                    size="sm"
+                    href="/"
+                    onClick={() => {
+                      setMobileSidebarOpen(false)
+                      router.push('/')
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setMobileSidebarOpen(false)}
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+                <nav className="mt-4 space-y-1">
+                  {NAV_ITEMS.map((item) => {
+                    const Icon = item.icon
+                    const active = activePath === item.href
+                    return (
+                      <button
+                        key={item.href}
+                        type="button"
+                        onClick={() => navigateTab(item.href)}
+                        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium ${
+                          active
+                            ? 'bg-[#2563EB] text-white'
+                            : 'text-[#4B5563] dark:text-[#9CA3AF]'
+                        }`}
+                      >
+                        <Icon className="w-4 h-4" />
+                        <span>{item.label}</span>
+                      </button>
+                    )
+                  })}
+                </nav>
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="flex items-center gap-3 px-3 py-2 rounded-lg text-xs text-[#6B7280] hover:text-[#DC2626]"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Sign Out</span>
+              </button>
             </div>
           </div>
+        )}
 
-          <div className="flex items-center gap-3">
-            <Link
-              href="/billing"
-              className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F8F9FA] dark:bg-[#0C0E12] border border-[#E2E8F0] dark:border-[#232730] text-xs font-mono"
-            >
-              <span className="w-2 h-2 rounded-full bg-[#059669]" />
-              {reqUsed.toLocaleString()} /{' '}
-              {reqLimit === -1 ? '∞' : reqLimit.toLocaleString()} reqs
-            </Link>
+        {/* Main Content Area */}
+        <div className="flex-1 flex flex-col min-w-0">
+          <header className="h-16 px-4 sm:px-6 border-b border-[#E2E8F0] dark:border-[#232730] bg-white dark:bg-[#14171D] flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setMobileSidebarOpen(true)}
+                className="lg:hidden p-2 rounded-lg border border-[#E2E8F0] dark:border-[#232730]"
+              >
+                <Menu className="w-4 h-4" />
+              </button>
+              <div className="flex items-center gap-2 text-sm">
+                <span className="text-[#6B7280] hidden sm:inline">
+                  {user?.company_name || user?.email}
+                </span>
+                <ChevronRight className="w-4 h-4 text-[#6B7280] hidden sm:inline" />
+                <h1 className="font-semibold">{currentNav.label}</h1>
+              </div>
+            </div>
 
-            <ThemeToggleButton
-              darkMode={darkMode}
-              onToggle={toggleDarkMode}
-              compact
-            />
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => navigateTab('/billing')}
+                className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F8F9FA] dark:bg-[#0C0E12] border border-[#E2E8F0] dark:border-[#232730] text-xs font-mono"
+              >
+                <span className="w-2 h-2 rounded-full bg-[#059669]" />
+                {reqUsed.toLocaleString()} /{' '}
+                {reqLimit === -1 ? '∞' : reqLimit.toLocaleString()} reqs
+              </button>
 
-            <Link
-              href="/settings"
-              className="w-8 h-8 rounded-full bg-[#2563EB] text-white text-xs font-bold flex items-center justify-center"
-              title={user?.email || 'Settings'}
-            >
-              {initials}
-            </Link>
-          </div>
-        </header>
+              <ThemeToggleButton
+                darkMode={darkMode}
+                onToggle={toggleDarkMode}
+                compact
+              />
 
-        <main className="p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-          <ScrollReveal key={pathname} variant="fade-up" duration={450}>
-            {children}
-          </ScrollReveal>
-        </main>
+              <button
+                type="button"
+                onClick={() => navigateTab('/settings')}
+                className="w-8 h-8 rounded-full bg-[#2563EB] text-white text-xs font-bold flex items-center justify-center"
+                title={user?.email || 'Settings'}
+              >
+                {initials}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                title="Sign Out"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-[#232730] text-xs font-medium text-[#4B5563] dark:text-[#9CA3AF] hover:text-[#DC2626] hover:border-[#DC2626]/50 transition-colors"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Sign Out</span>
+              </button>
+            </div>
+          </header>
+
+          <main className="p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+            {renderActiveTab()}
+          </main>
+        </div>
       </div>
-    </div>
+    </DashboardNavContext.Provider>
   )
 }
