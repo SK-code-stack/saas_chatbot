@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
@@ -25,15 +26,16 @@ import { useThemeStore } from '../store/themeStore'
 import { useAuthStore } from '../store/authStore'
 import { cachedGet } from '../lib/api'
 
-// All dashboard tabs loaded in the same client bundle for 0ms instant switching
-import DashboardOverviewPage from '../app/(dashboard)/dashboard/page'
-import DocumentsPage from '../app/(dashboard)/documents/page'
-import ChatbotsPage from '../app/(dashboard)/chatbots/page'
-import WidgetStudioPage from '../app/(dashboard)/widget/page'
-import ChatPlaygroundPage from '../app/(dashboard)/chat/page'
-import BillingPage from '../app/(dashboard)/billing/page'
-import BillingSuccessPage from '../app/(dashboard)/billing/success/page'
-import SettingsPage from '../app/(dashboard)/settings/page'
+// Code-split dashboard tabs so each route stays lightweight while keeping instant client switching
+const TabLoader = () => <OvalSkeletonLoader variant="dashboard" />
+const DashboardOverviewPage = dynamic(() => import('../app/(dashboard)/dashboard/page'), { loading: TabLoader })
+const DocumentsPage = dynamic(() => import('../app/(dashboard)/documents/page'), { loading: TabLoader })
+const ChatbotsPage = dynamic(() => import('../app/(dashboard)/chatbots/page'), { loading: TabLoader })
+const WidgetStudioPage = dynamic(() => import('../app/(dashboard)/widget/page'), { loading: TabLoader })
+const ChatPlaygroundPage = dynamic(() => import('../app/(dashboard)/chat/page'), { loading: TabLoader })
+const BillingPage = dynamic(() => import('../app/(dashboard)/billing/page'), { loading: TabLoader })
+const BillingSuccessPage = dynamic(() => import('../app/(dashboard)/billing/success/page'), { loading: TabLoader })
+const SettingsPage = dynamic(() => import('../app/(dashboard)/settings/page'), { loading: TabLoader })
 
 const NAV_ITEMS = [
   { href: '/dashboard', label: 'Overview', icon: LayoutDashboard },

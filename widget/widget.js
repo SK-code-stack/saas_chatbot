@@ -98,7 +98,54 @@
     }
   }
 
-  // ── CSS custom properties driven theming ───────────────────────────────
+  // ── Target website theme detection & CSS custom properties ─────────────
+  function detectWebsiteDarkMode() {
+    if (config.force_dark_mode) return true;
+    if (!config.allow_user_toggle) return false;
+
+    const html = document.documentElement;
+    const body = document.body;
+
+    // 1. Common class / attribute conventions (Tailwind, Next.js, Bootstrap, DaisyUI)
+    const themeAttrs = ['data-theme', 'data-bs-theme', 'data-color-mode'];
+    for (const el of [html, body]) {
+      if (!el) continue;
+      if (el.classList.contains('dark') || el.classList.contains('dark-mode')) return true;
+      if (el.classList.contains('light') || el.classList.contains('light-mode')) return false;
+      for (const attr of themeAttrs) {
+        const val = (el.getAttribute(attr) || '').toLowerCase();
+        if (val === 'dark') return true;
+        if (val === 'light') return false;
+      }
+    }
+
+    // 2. CSS color-scheme property
+    try {
+      const scheme = getComputedStyle(html).colorScheme || '';
+      if (scheme.trim().startsWith('dark')) return true;
+      if (scheme.trim().startsWith('light')) return false;
+    } catch (e) {}
+
+    // 3. Computed background luminance fallback for custom-styled websites
+    try {
+      for (const el of [body, html]) {
+        if (!el) continue;
+        const bg = getComputedStyle(el).backgroundColor;
+        const match = bg && bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+        if (match) {
+          const alpha = match[4] !== undefined ? parseFloat(match[4]) : 1;
+          if (alpha > 0.1) {
+            const luminance = (0.299 * +match[1] + 0.587 * +match[2] + 0.114 * +match[3]) / 255;
+            return luminance < 0.45;
+          }
+        }
+      }
+    } catch (e) {}
+
+    // 4. OS / browser preference fallback
+    return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+
   function applyTheme() {
     const root = document.getElementById('saas-widget-root');
     if (!root) return;
@@ -120,6 +167,11 @@
     root.style.setProperty('--wg-input-bg',   inputBg);
   }
 
+  function syncThemeWithSite() {
+    isDark = detectWebsiteDarkMode();
+    applyTheme();
+  }
+
   // ── Inject styles ──────────────────────────────────────────────────────
   function injectStyles() {
     const style = document.createElement('style');
@@ -128,22 +180,28 @@
 
       #saas-chat-bubble {
         position: fixed;
-        width: 58px; height: 58px; border-radius: 50%;
+        bottom: 20px;
+        width: 54px; height: 54px; border-radius: 50%;
         background: var(--wg-primary);
         color: white; border: none; cursor: pointer;
         box-shadow: 0 4px 20px rgba(0,0,0,0.25);
         z-index: 9999;
         display: flex; align-items: center; justify-content: center;
-        font-size: 26px;
+        font-size: 24px;
         transition: transform 0.2s ease, box-shadow 0.2s ease;
       }
+      #saas-chat-bubble.wg-pos-right { right: 20px; }
+      #saas-chat-bubble.wg-pos-left { left: 20px; }
       #saas-chat-bubble:hover { transform: scale(1.08); box-shadow: 0 6px 24px rgba(0,0,0,0.3); }
-      #saas-chat-bubble img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+      #saas-chat-bubble img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
 
       #saas-chat-box {
         position: fixed;
-        width: 370px; height: 560px;
-        border-radius: 20px;
+        bottom: 84px;
+        width: min(350px, calc(100vw - 32px));
+        height: min(460px, calc(100vh - 108px));
+        height: min(460px, calc(100dvh - 108px));
+        border-radius: 18px;
         background: var(--wg-secondary);
         box-shadow: 0 12px 48px rgba(0,0,0,0.18);
         z-index: 9998;
@@ -152,9 +210,30 @@
         transition: opacity 0.2s ease, transform 0.2s ease;
         opacity: 0; transform: translateY(10px) scale(0.97);
       }
+      #saas-chat-box.wg-pos-right { right: 20px; }
+      #saas-chat-box.wg-pos-left { left: 20px; }
       #saas-chat-box.open {
         display: flex;
         opacity: 1; transform: translateY(0) scale(1);
+      }
+
+      @media (max-width: 480px) {
+        #saas-chat-bubble {
+          bottom: 16px;
+          width: 48px; height: 48px;
+          font-size: 22px;
+        }
+        #saas-chat-bubble.wg-pos-right { right: 16px; }
+        #saas-chat-bubble.wg-pos-left { left: 16px; }
+        #saas-chat-box {
+          bottom: 74px;
+          width: min(320px, calc(100vw - 32px));
+          height: min(400px, 58vh);
+          height: min(400px, 58dvh);
+          border-radius: 16px;
+        }
+        #saas-chat-box.wg-pos-right { right: 16px; }
+        #saas-chat-box.wg-pos-left { left: 16px; }
       }
 
       #saas-chat-header {
@@ -240,23 +319,9 @@
     document.head.appendChild(style);
   }
 
-  // ── Get position styles ────────────────────────────────────────────────
-  function getPositionStyles() {
-    const isRight = config.position !== 'bottom-left';
-    const h = '24px', side = '24px';
-    return {
-      bubble: isRight
-        ? `bottom:${h}; right:${side};`
-        : `bottom:${h}; left:${side};`,
-      box: isRight
-        ? `bottom:96px; right:${side};`
-        : `bottom:96px; left:${side};`,
-    };
-  }
-
   // ── Build HTML ─────────────────────────────────────────────────────────
   function buildWidget() {
-    const pos = getPositionStyles();
+    const posClass = config.position === 'bottom-left' ? 'wg-pos-left' : 'wg-pos-right';
     const iconHtml = config.icon_url
       ? `<img src="${config.icon_url}" alt="${config.bot_name}" />`
       : config.icon_emoji;
@@ -264,14 +329,13 @@
     const root = document.createElement('div');
     root.id = 'saas-widget-root';
     root.innerHTML = `
-      <button id="saas-chat-bubble" style="${pos.bubble}" title="Chat with ${config.bot_name}">
+      <button id="saas-chat-bubble" class="${posClass}" title="Chat with ${config.bot_name}">
         ${iconHtml}
       </button>
-      <div id="saas-chat-box" style="${pos.box}">
+      <div id="saas-chat-box" class="${posClass}">
         <div id="saas-chat-header">
           <span class="wg-title">${config.bot_name}</span>
           <div class="wg-controls">
-            ${config.allow_user_toggle ? '<button id="saas-dark-toggle" title="Toggle dark mode">🌙</button>' : ''}
             <button id="saas-chat-close" title="Close">✕</button>
           </div>
         </div>
@@ -302,16 +366,6 @@
       isOpen = false;
       document.getElementById('saas-chat-box').classList.remove('open');
     };
-
-    // Dark mode toggle
-    if (config.allow_user_toggle) {
-      document.getElementById('saas-dark-toggle').onclick = () => {
-        isDark = !isDark;
-        localStorage.setItem('saas-widget-dark', isDark ? '1' : '0');
-        document.getElementById('saas-dark-toggle').textContent = isDark ? '☀️' : '🌙';
-        applyTheme();
-      };
-    }
 
     // Send button
     document.getElementById('saas-chat-send').onclick = sendMessage;
@@ -403,25 +457,26 @@
   async function init() {
     await loadConfig();
 
-    // Apply forced dark or user preference — only read localStorage if owner allows toggle
-    if (config.force_dark_mode) {
-      isDark = true;
-    } else if (config.allow_user_toggle) {
-      isDark = localStorage.getItem('saas-widget-dark') === '1';
-    } else {
-      isDark = false; // Owner disabled dark mode — clear any cached user preference
-      localStorage.removeItem('saas-widget-dark');
-    }
-
     injectStyles();
     buildWidget();
-    applyTheme();
+    syncThemeWithSite();
     bindEvents();
 
-    // Sync dark toggle icon state
-    if (config.allow_user_toggle) {
-      const toggle = document.getElementById('saas-dark-toggle');
-      if (toggle) toggle.textContent = isDark ? '☀️' : '🌙';
+    // Live-sync with target website theme changes (class / data-theme / OS preference)
+    if (typeof MutationObserver !== 'undefined') {
+      const observer = new MutationObserver(syncThemeWithSite);
+      const obsConfig = {
+        attributes: true,
+        attributeFilter: ['class', 'data-theme', 'data-bs-theme', 'data-color-mode', 'style'],
+      };
+      observer.observe(document.documentElement, obsConfig);
+      if (document.body) observer.observe(document.body, obsConfig);
+    }
+
+    if (window.matchMedia) {
+      const mq = window.matchMedia('(prefers-color-scheme: dark)');
+      if (mq.addEventListener) mq.addEventListener('change', syncThemeWithSite);
+      else if (mq.addListener) mq.addListener(syncThemeWithSite);
     }
   }
 

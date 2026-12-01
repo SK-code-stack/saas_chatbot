@@ -33,10 +33,10 @@ DATABASE_URL = _build_async_url(settings.DATABASE_URL)
 engine = create_async_engine(
     DATABASE_URL,
     echo=False,
-    pool_pre_ping=True,
+    pool_pre_ping=False,
     pool_size=10,
     max_overflow=20,
-    pool_recycle=300,
+    pool_recycle=180,
 )
 
 AsyncSessionLocal = sessionmaker(

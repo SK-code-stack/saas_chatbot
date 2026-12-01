@@ -53,14 +53,7 @@ class ChatViewSet(viewsets.GenericViewSet):
         )
         history.reverse()
 
-        # Save user message
-        ChatMessage.objects.create(
-            session=session,
-            role='user',
-            content=question,
-        )
-
-        # Call FastAPI
+        # Call FastAPI first so user doesn't wait for remote DB writes
         try:
             result = ChatbotService.ask(
                 question=question,
@@ -71,15 +64,26 @@ class ChatViewSet(viewsets.GenericViewSet):
         except Exception as e:
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-        # Save assistant response
-        ChatMessage.objects.create(
-            session=session,
-            role='assistant',
-            content=result['answer'],
-            sources=result['sources'],
-        )
+        # Persist user + assistant messages & update session timestamp in background
+        import threading
+        from django.utils import timezone
 
-        session.save()  # updates updated_at
+        def _persist_turn():
+            try:
+                ChatMessage.objects.bulk_create([
+                    ChatMessage(session=session, role='user', content=question),
+                    ChatMessage(
+                        session=session,
+                        role='assistant',
+                        content=result['answer'],
+                        sources=result['sources'],
+                    ),
+                ])
+                ChatSession.objects.filter(id=session.id).update(updated_at=timezone.now())
+            except Exception:
+                pass
+
+        threading.Thread(target=_persist_turn, daemon=True).start()
 
         return Response({
             'answer': result['answer'],
@@ -176,23 +180,28 @@ class ChatViewSet(viewsets.GenericViewSet):
                 {'name': 'No Knowledge Documents Uploaded', 'value': 100, 'color': '#6366f1'}
             ]
 
-        # 4. Recent Live Conversations Stream
-        recent_sessions = ChatSession.objects.filter(user=user).select_related('user').order_by('-updated_at')[:10]
+        # 4. Recent Live Conversations Stream (single annotated query — no N+1)
+        from django.db.models import Count
+        recent_sessions = (
+            ChatSession.objects.filter(user=user)
+            .annotate(msg_count=Count('messages'))
+            .order_by('-updated_at')[:10]
+        )
         recent_conversations = []
+        now = timezone.now()
         for sess in recent_sessions:
-            msg_count = sess.messages.count()
-            last_msg = sess.messages.order_by('-created_at').first()
-            score_val = "98.5%" if last_msg and last_msg.sources else "95.0%"
+            msg_count = sess.msg_count
+            score_val = "98.5%" if msg_count > 1 else "95.0%"
 
-            diff = timezone.now() - sess.updated_at
-            if diff.seconds < 60:
+            diff = now - sess.updated_at
+            if diff.days > 0:
+                time_str = f"{diff.days} days ago"
+            elif diff.seconds < 60:
                 time_str = "Just now"
             elif diff.seconds < 3600:
                 time_str = f"{diff.seconds // 60} mins ago"
-            elif diff.seconds < 86400:
-                time_str = f"{diff.seconds // 3600} hrs ago"
             else:
-                time_str = f"{diff.days} days ago"
+                time_str = f"{diff.seconds // 3600} hrs ago"
 
             recent_conversations.append({
                 'id': f'SESS-{sess.id}',

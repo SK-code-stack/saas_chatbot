@@ -16,7 +16,7 @@ class GeminiProvider(BaseProvider):
 
     def __init__(self):
         self.api_key = settings.GEMINI_API_KEY
-        self.models = ["gemini-3.1-flash-lite"]
+        self.models = ["gemini-2.5-flash", "gemini-2.0-flash"]
 
     def generate(
         self,
@@ -44,7 +44,7 @@ class GeminiProvider(BaseProvider):
                             "maxOutputTokens": 1024,
                         },
                     },
-                    timeout=12,
+                    timeout=8,
                 )
                 if not res.ok:
                     raise Exception(f"{res.status_code} {res.text[:200]}")

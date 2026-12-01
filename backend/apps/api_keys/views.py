@@ -11,7 +11,7 @@ class APIKeyViewSet(viewsets.GenericViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return APIKey.objects.filter(user=self.request.user)
+        return APIKey.objects.filter(user=self.request.user).select_related('widget_config')
 
     # ── List all keys ──────────────────────────────────────────────
     @action(detail=False, methods=['get'])

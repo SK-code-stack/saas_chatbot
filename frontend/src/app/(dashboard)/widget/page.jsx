@@ -217,80 +217,145 @@ function WidgetStudioInner() {
 
               {widgetTab === 'colors' && (
                 <>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-medium mb-1.5">
-                        Light Mode Primary
-                      </label>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="color"
-                          value={cfg.light_primary_color}
-                          onChange={(e) =>
-                            setCfg((c) => ({
-                              ...c,
-                              light_primary_color: e.target.value,
-                            }))
-                          }
-                          className="w-9 h-9 rounded cursor-pointer border-0"
-                        />
-                        <span className="font-mono text-xs">
-                          {cfg.light_primary_color}
-                        </span>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#6B7280] uppercase tracking-wider mb-2.5">
+                      Light Mode Colors
+                    </label>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-medium mb-1.5">
+                          Primary Color
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="color"
+                            value={cfg.light_primary_color}
+                            onChange={(e) =>
+                              setCfg((c) => ({
+                                ...c,
+                                light_primary_color: e.target.value,
+                              }))
+                            }
+                            className="w-9 h-9 rounded cursor-pointer border-0"
+                          />
+                          <span className="font-mono text-xs">
+                            {cfg.light_primary_color}
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium mb-1.5">
-                        Dark Mode Primary
-                      </label>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="color"
-                          value={cfg.dark_primary_color}
-                          onChange={(e) =>
-                            setCfg((c) => ({
-                              ...c,
-                              dark_primary_color: e.target.value,
-                            }))
-                          }
-                          className="w-9 h-9 rounded cursor-pointer border-0"
-                        />
-                        <span className="font-mono text-xs">
-                          {cfg.dark_primary_color}
-                        </span>
+                      <div>
+                        <label className="block text-xs font-medium mb-1.5">
+                          Background Color
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="color"
+                            value={cfg.light_secondary_color}
+                            onChange={(e) =>
+                              setCfg((c) => ({
+                                ...c,
+                                light_secondary_color: e.target.value,
+                              }))
+                            }
+                            className="w-9 h-9 rounded cursor-pointer border-0"
+                          />
+                          <span className="font-mono text-xs">
+                            {cfg.light_secondary_color}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   </div>
 
-                  <div className="space-y-3 pt-2">
-                    <label className="flex items-center justify-between text-xs font-medium">
-                      <span>Force Dark Mode</span>
+                  <div className="pt-2 border-t border-[#E2E8F0] dark:border-[#232730]">
+                    <label className="flex items-center justify-between text-xs font-medium cursor-pointer">
+                      <div>
+                        <span className="block font-semibold">Add Dark Mode</span>
+                        <span className="text-[11px] text-[#6B7280] font-normal">
+                          Automatically matches your target website&apos;s light/dark theme
+                        </span>
+                      </div>
                       <input
                         type="checkbox"
-                        checked={cfg.force_dark_mode}
-                        onChange={(e) =>
+                        checked={cfg.allow_user_toggle || cfg.force_dark_mode}
+                        onChange={(e) => {
+                          const enabled = e.target.checked
                           setCfg((c) => ({
                             ...c,
-                            force_dark_mode: e.target.checked,
+                            allow_user_toggle: enabled,
+                            force_dark_mode: enabled ? c.force_dark_mode : false,
                           }))
-                        }
-                        className="rounded accent-[#2563EB]"
+                          if (!enabled) setWidgetPreviewDark(false)
+                        }}
+                        className="rounded accent-[#2563EB] w-4 h-4"
                       />
                     </label>
-                    <label className="flex items-center justify-between text-xs font-medium">
-                      <span>Allow Visitor Theme Toggle</span>
-                      <input
-                        type="checkbox"
-                        checked={cfg.allow_user_toggle}
-                        onChange={(e) =>
-                          setCfg((c) => ({
-                            ...c,
-                            allow_user_toggle: e.target.checked,
-                          }))
-                        }
-                        className="rounded accent-[#2563EB]"
-                      />
-                    </label>
+
+                    {(cfg.allow_user_toggle || cfg.force_dark_mode) && (
+                      <div className="mt-4 p-3.5 rounded-lg bg-[#F8F9FA] dark:bg-[#0C0E12] border border-[#E2E8F0] dark:border-[#232730] space-y-4">
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <label className="block text-xs font-medium mb-1.5">
+                              Dark Mode Primary
+                            </label>
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="color"
+                                value={cfg.dark_primary_color}
+                                onChange={(e) =>
+                                  setCfg((c) => ({
+                                    ...c,
+                                    dark_primary_color: e.target.value,
+                                  }))
+                                }
+                                className="w-9 h-9 rounded cursor-pointer border-0"
+                              />
+                              <span className="font-mono text-xs">
+                                {cfg.dark_primary_color}
+                              </span>
+                            </div>
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium mb-1.5">
+                              Dark Mode Background
+                            </label>
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="color"
+                                value={cfg.dark_secondary_color}
+                                onChange={(e) =>
+                                  setCfg((c) => ({
+                                    ...c,
+                                    dark_secondary_color: e.target.value,
+                                  }))
+                                }
+                                className="w-9 h-9 rounded cursor-pointer border-0"
+                              />
+                              <span className="font-mono text-xs">
+                                {cfg.dark_secondary_color}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <label className="flex items-center justify-between text-xs font-medium pt-2 border-t border-[#E2E8F0] dark:border-[#232730] cursor-pointer">
+                          <span className="text-[#6B7280]">
+                            Force Dark Mode (ignore website theme)
+                          </span>
+                          <input
+                            type="checkbox"
+                            checked={cfg.force_dark_mode}
+                            onChange={(e) =>
+                              setCfg((c) => ({
+                                ...c,
+                                force_dark_mode: e.target.checked,
+                              }))
+                            }
+                            className="rounded accent-[#2563EB]"
+                          />
+                        </label>
+                      </div>
+                    )}
                   </div>
 
                   <div>

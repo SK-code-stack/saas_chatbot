@@ -1,4 +1,5 @@
 import asyncio
+import hmac
 from fastapi import APIRouter, Depends, HTTPException, Header
 from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel
@@ -34,7 +35,8 @@ def verify_internal_secret(x_internal_secret: str = Header(...)):
     Django calls FastAPI internally using this secret.
     This prevents anyone from calling FastAPI directly.
     """
-    if x_internal_secret != settings.FASTAPI_INTERNAL_SECRET:
+    expected = settings.FASTAPI_INTERNAL_SECRET
+    if not expected or not hmac.compare_digest(x_internal_secret, expected):
         raise HTTPException(status_code=403, detail='Unauthorized')
 
 
@@ -126,7 +128,8 @@ async def generate(
     """Generate a response using the LLM without any RAG / document retrieval.
     Used internally for tasks like AI prompt refinement."""
     try:
-        answer = LLMService.generate_response(
+        answer = await asyncio.to_thread(
+            LLMService.generate_response,
             question=request.question or "Generate output",
             context="",
             system_prompt=request.system_prompt,
