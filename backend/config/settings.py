@@ -170,8 +170,9 @@ EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
 EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
 DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default=EMAIL_HOST_USER)
 
-# ── Gemini ────────────────────────────────────────────────────────
+# ── Gemini / OpenRouter ───────────────────────────────────────────
 GEMINI_API_KEY = config('GEMINI_API_KEY', default='')
+OPENROUTER_API_KEY = config('OPENROUTER_API_KEY', default=config('OPEN_ROUTER_API_KEY', default=''))
 
 # ── Supabase ──────────────────────────────────────────────────────
 SUPABASE_URL = config('SUPABASE_URL', default='')

@@ -31,13 +31,14 @@ class ProviderFactory:
         if settings.LLM_LOAD_BALANCE:
             providers = []
             primary = settings.LLM_PROVIDER.lower()
+            has_valid_gemini = settings.GEMINI_API_KEY.startswith("AIza")
             if primary == "openrouter":
                 if settings.OPENROUTER_API_KEY:
                     providers.append(OpenRouterProvider())
-                if settings.GEMINI_API_KEY:
+                if has_valid_gemini:
                     providers.append(GeminiProvider())
             else:
-                if settings.GEMINI_API_KEY:
+                if has_valid_gemini:
                     providers.append(GeminiProvider())
                 if settings.OPENROUTER_API_KEY:
                     providers.append(OpenRouterProvider())
