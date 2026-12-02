@@ -1,3 +1,4 @@
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings
 from pathlib import Path
 from typing import List
@@ -20,7 +21,10 @@ class Settings(BaseSettings):
     LLM_LOAD_BALANCE: bool = False
 
     # ── OpenRouter ────────────────────────────────────────────────
-    OPENROUTER_API_KEY: str = ""
+    OPENROUTER_API_KEY: str = Field(
+        default="",
+        validation_alias=AliasChoices("OPENROUTER_API_KEY", "OPEN_ROUTER_API_KEY"),
+    )
     # Comma-separated list of OpenRouter model IDs to cycle through
     OPENROUTER_MODELS: str = "google/gemini-flash-1.5,mistralai/mixtral-8x7b-instruct"
     OPENROUTER_BASE_URL: str = "https://openrouter.ai/api/v1"
