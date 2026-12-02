@@ -16,6 +16,11 @@ export const metadata = {
   title: 'ChattiAI — Enterprise RAG Chatbot Platform',
   description:
     'Turn your company documents into trusted AI chatbots with verified page citations, a no-code Widget Studio, and scoped REST API keys.',
+  icons: {
+    icon: '/favicon.svg',
+    shortcut: '/favicon.svg',
+    apple: '/favicon.svg',
+  },
 }
 
 export default function RootLayout({ children }) {
