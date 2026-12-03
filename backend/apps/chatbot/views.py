@@ -47,6 +47,12 @@ class ChatViewSet(viewsets.GenericViewSet):
         if not question:
             return Response({'error': 'Question is required'}, status=status.HTTP_400_BAD_REQUEST)
 
+        # Enforce monthly request quota
+        from apps.billing.quota import check_request_quota, record_request_usage
+        allowed, quota_err, _ = check_request_quota(request.user)
+        if not allowed:
+            return Response({'error': quota_err}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+
         # Get last 6 messages for history
         history = list(
             session.messages.values('role', 'content').order_by('-created_at')[:6]
@@ -80,6 +86,7 @@ class ChatViewSet(viewsets.GenericViewSet):
                     ),
                 ])
                 ChatSession.objects.filter(id=session.id).update(updated_at=timezone.now())
+                record_request_usage(request.user)
             except Exception:
                 pass
 
@@ -135,9 +142,17 @@ class ChatViewSet(viewsets.GenericViewSet):
         total_docs_count = completed_docs.count()
         total_chunks_count = completed_docs.aggregate(Sum('chunk_count'))['chunk_count__sum'] or 0
 
-        # Calculate rate limit / usage percentage based on active keys or max tier limit (e.g. 10,000 monthly)
-        plan_limit = 10000
-        rate_limit_percentage = round(min(100.0, (display_message_count / plan_limit) * 100), 1) if plan_limit > 0 else 0.0
+        # Calculate rate limit / usage percentage based on the user's actual subscription plan
+        from apps.billing.quota import get_or_create_subscription
+        sub = get_or_create_subscription(user)
+        plan_limit = sub.plan.max_requests_per_month
+        requests_this_month = sub.requests_this_month
+        if plan_limit == -1:
+            rate_limit_percentage = 0.0
+        else:
+            rate_limit_percentage = round(
+                min(100.0, (requests_this_month / max(1, plan_limit)) * 100), 1
+            )
 
         # 2. Hourly/Daily Message Volume Chart Data
         time_slots = ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00', '23:59']
@@ -229,26 +244,65 @@ class ChatViewSet(viewsets.GenericViewSet):
     @action(detail=False, methods=['post'])
     def refine_prompt(self, request):
         import requests
-        from apps.documents.models import Document
+        from apps.documents.models import Document, DocumentChunk
         from django.conf import settings
 
         user_prompt = request.data.get('prompt', '').strip()
         doc_ids = request.data.get('document_ids', [])
+
         if doc_ids:
-            docs = list(Document.objects.filter(user=request.user, id__in=doc_ids).values_list('title', flat=True))
+            selected_docs = list(
+                Document.objects.filter(user=request.user, id__in=doc_ids)
+                .values('id', 'title')
+            )
         else:
-            docs = list(Document.objects.filter(user=request.user, status='completed').values_list('title', flat=True))
-        doc_summary = ", ".join(docs[:5]) if docs else "General Company Operations"
+            selected_docs = list(
+                Document.objects.filter(user=request.user, status='completed')
+                .values('id', 'title')[:5]
+            )
+
+        selected_ids = [d['id'] for d in selected_docs]
+        doc_titles = [d['title'] for d in selected_docs]
+        doc_summary = ", ".join(doc_titles[:5]) if doc_titles else "General Business Operations"
+
+        # Pull opening excerpts from the selected documents in a single query
+        doc_snippets = []
+        if selected_ids:
+            chunks = (
+                DocumentChunk.objects.filter(document_id__in=selected_ids, chunk_index__lt=2)
+                .select_related('document')
+                .order_by('document_id', 'chunk_index')
+                .values('document__title', 'content')[:6]
+            )
+            for ch in chunks:
+                excerpt = " ".join((ch['content'] or "").split())[:280]
+                if excerpt:
+                    doc_snippets.append(f"[{ch['document__title']}]: {excerpt}")
+
+        doc_context = "\n".join(doc_snippets) if doc_snippets else f"Topics: {doc_summary}"
+        company_hint = getattr(request.user, 'company_name', '') or ''
 
         refine_instruction = (
-            "You are an expert AI prompt engineer. Write a clean, concise, high-converting system prompt for an AI assistant. "
-            f"Knowledge Base Documents: {doc_summary}. "
-            f"User Initial Draft or Goal: '{user_prompt or 'Friendly and helpful AI customer support agent'}'.\n\n"
-            "RULES:\n"
-            "1. Output ONLY the refined system prompt text.\n"
-            "2. DO NOT use formatting symbols like *, -, #, or markdown bullet points.\n"
-            "3. DO NOT say 'based on your document' or 'according to context'.\n"
-            "4. Keep the prompt under 80 words, direct, plain text, and professional."
+            "You are an expert AI prompt engineer creating a personalized system prompt for a business chatbot.\n"
+            f"Workspace Company Name (if not overridden by user): {company_hint or 'Infer from instructions or documents'}\n"
+            f"Selected Knowledge Base Documents: {doc_summary}\n"
+            f"Key Excerpts from Selected Documents:\n{doc_context}\n\n"
+            "TASK:\n"
+            "Transform the user's raw instructions and the selected document excerpts into a tailored, ready-to-use system prompt "
+            "so the chatbot acts as a dedicated, personalized agent for this exact business and its products, policies, or services.\n\n"
+            "STRICT RULES:\n"
+            "1. Output ONLY the final system prompt text (no preamble, no quotes, no labels).\n"
+            "2. Use clean plain text only — DO NOT use markdown symbols like *, #, -, or bullet points.\n"
+            "3. Incorporate the user's requested role, business name, tone, and specific topics from the selected documents.\n"
+            "4. Instruct the agent to speak naturally as part of the team, never say 'based on the document' or 'according to context', "
+            "and politely let the user know when a question is outside its knowledge.\n"
+            "5. Keep the refined prompt concise (70 to 120 words), clear, and directly actionable."
+        )
+
+        user_goal = (
+            f"User instructions: {user_prompt}"
+            if user_prompt
+            else "Create a friendly, professional personalized assistant tailored to the selected documents."
         )
 
         try:
@@ -256,16 +310,21 @@ class ChatViewSet(viewsets.GenericViewSet):
                 f"{settings.FASTAPI_URL}/chat/generate",
                 json={
                     'system_prompt': refine_instruction,
-                    'question': 'Generate refined system prompt',
+                    'question': user_goal,
                 },
                 headers={'x-internal-secret': settings.FASTAPI_INTERNAL_SECRET},
                 timeout=30,
             )
             response.raise_for_status()
-            prompt_text = response.json().get('answer', '').strip()
-            for sym in ['*', '#', '-', '`']:
+            prompt_text = response.json().get('answer', '').strip().strip('"').strip("'")
+            for sym in ['*', '#', '`']:
                 prompt_text = prompt_text.replace(sym, '')
             return Response({'refined_prompt': prompt_text})
-        except Exception as e:
-            fallback = f"You are a helpful support agent for {doc_summary}. Provide clear, direct, plain text answers without markdown symbols."
+        except Exception:
+            role_hint = user_prompt or f"a dedicated assistant for {company_hint or doc_summary}"
+            fallback = (
+                f"You are {role_hint}. Assist users with clear, accurate, and friendly plain text answers "
+                f"covering {doc_summary}. Speak naturally as part of the team, keep responses concise and helpful, "
+                "and politely let users know if a question is outside your available information."
+            )
             return Response({'refined_prompt': fallback})

@@ -44,7 +44,7 @@ export default function DashboardOverviewPage() {
     cachedGet('/api/chatbot/sessions/')
       .then((d) => setSessions(Array.isArray(d) ? d : d.results || []))
       .catch(() => {})
-    cachedGet('/api/billing/subscription/', 60000)
+    cachedGet('/api/billing/subscription/', 5000)
       .then(setSubscription)
       .catch(() => {})
   }, [])
@@ -126,9 +126,9 @@ export default function DashboardOverviewPage() {
 
       {/* Main Chart + Secondary Activity */}
       <div className="grid lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-8 p-6 rounded-xl bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] shadow-sm">
-          <div className="flex items-center justify-between mb-6">
-            <div>
+        <div className="lg:col-span-8 min-w-0 p-4 sm:p-6 rounded-xl bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
+            <div className="min-w-0">
               <h2 className="text-base font-semibold">
                 RAG Chat Volume & Grounded Citations
               </h2>
@@ -136,7 +136,7 @@ export default function DashboardOverviewPage() {
                 Completions across widget embeds, playground, and REST API keys
               </p>
             </div>
-            <span className="px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-500/10 text-[#059669]">
+            <span className="self-start sm:self-auto shrink-0 px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-500/10 text-[#059669]">
               pgvector HNSW Active
             </span>
           </div>
@@ -188,7 +188,7 @@ export default function DashboardOverviewPage() {
           </div>
         </div>
 
-        <div className="lg:col-span-4 space-y-6">
+        <div className="lg:col-span-4 min-w-0 space-y-6">
           <div className="p-5 rounded-xl bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] shadow-sm">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm font-semibold">Knowledge Base Files</h3>

@@ -20,7 +20,7 @@ class ChatRequest(BaseModel):
     document_ids: list[int]
     system_prompt: Optional[str] = ""
     chat_history: list[dict] = []
-    top_k: int = 5
+    top_k: int = 3
 
 
 class ChatResponse(BaseModel):

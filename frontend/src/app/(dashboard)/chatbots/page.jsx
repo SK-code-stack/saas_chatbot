@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import api, { API_BASE_URL, cachedGet, invalidateCache } from '../../../lib/api'
 import OvalSkeletonLoader from '../../../components/OvalSkeletonLoader'
+import SystemPromptField from '../../../components/SystemPromptField'
 import { useDashboardNav } from '../../../components/DashboardNavContext'
 
 export default function ChatbotsPage() {
@@ -79,6 +80,10 @@ export default function ChatbotsPage() {
   const handleCreateChatbot = async (e) => {
     e.preventDefault()
     if (!newBotName.trim()) return
+    if (!newBotPrompt.trim()) {
+      toast.error('System prompt is required. Enter your idea or click "Refine with AI".')
+      return
+    }
     try {
       const res = await api.post('/api/keys/create_key/', {
         name: newBotName.trim(),
@@ -105,26 +110,54 @@ export default function ChatbotsPage() {
 
   const saveEditBotKnowledge = async (e) => {
     e.preventDefault()
+    if (!editBotPrompt.trim()) {
+      toast.error('System prompt is required. Enter your idea or click "Refine with AI".')
+      return
+    }
+    const targetId = editingBotId
+    const nextDocs = [...editBotDocs]
+    const nextPrompt = editBotPrompt.trim()
+    const previousKeys = apiKeys
+
+    // Optimistic update for instant UI response
+    setEditingBotId(null)
+    setApiKeys((prev) =>
+      prev.map((k) =>
+        k.id === targetId
+          ? {
+              ...k,
+              document_ids: nextDocs,
+              widget_config: { ...(k.widget_config || {}), system_prompt: nextPrompt },
+            }
+          : k
+      )
+    )
+    invalidateCache('/api/keys/')
+    toast.success('Chatbot Knowledge Base updated without rotating API key.')
+
     try {
-      await api.patch(`/api/keys/${editingBotId}/update_key/`, {
-        document_ids: editBotDocs,
-        system_prompt: editBotPrompt,
+      await api.patch(`/api/keys/${targetId}/update_key/`, {
+        document_ids: nextDocs,
+        system_prompt: nextPrompt,
       })
-      setEditingBotId(null)
-      toast.success('Chatbot Knowledge Base updated without rotating API key.')
-      loadData(true)
     } catch {
+      setApiKeys(previousKeys)
       toast.error('Failed to update chatbot')
     }
   }
 
   const handleDeleteBot = async (id) => {
+    const previousKeys = apiKeys
+    // Optimistic delete so UI responds in 0ms
+    setApiKeys((prev) => prev.filter((k) => k.id !== id))
+    if (expandedSnippetBotId === id) setExpandedSnippetBotId(null)
+    invalidateCache('/api/keys/')
+    toast.success('Chatbot & API key deleted')
+
     try {
       await api.delete(`/api/keys/${id}/delete_key/`)
-      invalidateCache('/api/keys/')
-      setApiKeys((prev) => prev.filter((k) => k.id !== id))
-      toast.success('Chatbot & API key deleted')
     } catch {
+      setApiKeys(previousKeys)
       toast.error('Failed to delete API key')
     }
   }
@@ -144,7 +177,7 @@ export default function ChatbotsPage() {
         <button
           type="button"
           onClick={() => setCreateBotModalOpen(true)}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium shadow-sm shrink-0"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium shadow-sm shrink-0"
         >
           <Plus className="w-4 h-4" />
           Create Chatbot / API Key
@@ -166,7 +199,7 @@ export default function ChatbotsPage() {
           {apiKeys.map((bot) => (
             <div
               key={bot.id}
-              className="p-5 rounded-xl bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 flex flex-col justify-between space-y-5"
+              className="min-w-0 p-4 sm:p-5 rounded-xl bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 flex flex-col justify-between space-y-5"
             >
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-2">
@@ -294,16 +327,16 @@ export default function ChatbotsPage() {
 
       {/* Expandable API Quick-Start Drawer */}
       {expandedSnippetBotId && apiKeys.length > 0 && (
-        <div className="p-6 rounded-xl bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] shadow-sm space-y-4">
+        <div className="min-w-0 p-4 sm:p-6 rounded-xl bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] shadow-sm space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
+            <div className="min-w-0">
               <h3 className="text-sm font-semibold">
                 REST API Quick-Start ·{' '}
                 <span className="text-[#2563EB]">
                   {apiKeys.find((b) => b.id === expandedSnippetBotId)?.name}
                 </span>
               </h3>
-              <p className="text-xs text-[#6B7280]">
+              <p className="text-xs text-[#6B7280] break-all">
                 Endpoint:{' '}
                 <code className="font-mono">
                   POST {API_BASE_URL}/api/keys/chat/
@@ -327,7 +360,7 @@ export default function ChatbotsPage() {
               ))}
             </div>
           </div>
-          <pre className="p-4 rounded-lg bg-[#0C0E12] text-slate-200 font-mono text-xs overflow-x-auto leading-relaxed border border-[#232730]">
+          <pre className="p-4 rounded-lg bg-[#0C0E12] text-slate-200 font-mono text-xs overflow-x-auto max-w-full leading-relaxed border border-[#232730]">
             {(() => {
               const target =
                 apiKeys.find((b) => b.id === expandedSnippetBotId) || apiKeys[0]
@@ -349,7 +382,7 @@ export default function ChatbotsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
           <form
             onSubmit={handleCreateChatbot}
-            className="w-full max-w-lg rounded-xl bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] p-6 space-y-4 shadow-xl"
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] p-5 sm:p-6 space-y-4 shadow-xl"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold">Create Chatbot / API Key</h3>
@@ -406,18 +439,14 @@ export default function ChatbotsPage() {
                 )}
               </div>
             </div>
-            <div>
-              <label className="block text-xs font-medium mb-1">
-                System Prompt (Optional)
-              </label>
-              <textarea
-                rows={3}
-                placeholder="Instruct the chatbot on tone and citation rules..."
-                value={newBotPrompt}
-                onChange={(e) => setNewBotPrompt(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-lg bg-[#F8F9FA] dark:bg-[#0C0E12] border border-[#E2E8F0] dark:border-[#232730] text-xs"
-              />
-            </div>
+            <SystemPromptField
+              label="System Prompt"
+              value={newBotPrompt}
+              onChange={setNewBotPrompt}
+              documentIds={newBotDocs}
+              rows={4}
+              required
+            />
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
@@ -517,17 +546,14 @@ export default function ChatbotsPage() {
                 </label>
               ))}
             </div>
-            <div>
-              <label className="block text-xs font-medium mb-1">
-                System Prompt
-              </label>
-              <textarea
-                rows={3}
-                value={editBotPrompt}
-                onChange={(e) => setEditBotPrompt(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-lg bg-[#F8F9FA] dark:bg-[#0C0E12] border border-[#E2E8F0] dark:border-[#232730] text-xs"
-              />
-            </div>
+            <SystemPromptField
+              label="System Prompt"
+              value={editBotPrompt}
+              onChange={setEditBotPrompt}
+              documentIds={editBotDocs}
+              rows={4}
+              required
+            />
             <div className="flex justify-end gap-2">
               <button
                 type="button"

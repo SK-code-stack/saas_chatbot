@@ -65,12 +65,16 @@ export default function DocumentsPage() {
   }
 
   const handleDelete = async (id) => {
+    const previousDocs = documents
+    // Optimistic delete so UI responds in 0ms
+    setDocuments((prev) => prev.filter((d) => d.id !== id))
+    invalidateCache('/api/documents/')
+    toast.success('Document removed from Knowledge Base.')
+
     try {
       await api.delete(`/api/documents/${id}/`)
-      invalidateCache('/api/documents/')
-      setDocuments((prev) => prev.filter((d) => d.id !== id))
-      toast.success('Document removed from Knowledge Base.')
     } catch {
+      setDocuments(previousDocs)
       toast.error('Failed to delete document')
     }
   }
@@ -97,7 +101,7 @@ export default function DocumentsPage() {
         <button
           type="button"
           onClick={() => navigateTab('/chatbots')}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium shrink-0"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium shrink-0"
         >
           Next: Select Docs in Chatbot
           <ArrowRight className="w-3.5 h-3.5" />
@@ -165,8 +169,8 @@ export default function DocumentsPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-sm">
+        <div className="overflow-x-auto w-full">
+          <table className="w-full min-w-[640px] text-left border-collapse text-sm">
             <thead>
               <tr className="border-b border-[#E2E8F0] dark:border-[#232730] text-xs text-[#6B7280] bg-[#F8F9FA] dark:bg-[#0C0E12]">
                 <th className="py-3 px-4 font-medium">Title</th>

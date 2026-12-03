@@ -1,3 +1,4 @@
+from functools import lru_cache
 import requests
 from requests.adapters import HTTPAdapter
 from core.config import settings
@@ -49,15 +50,21 @@ class EmbeddingService:
         return res.json()['data'][0]['embedding']
 
     @staticmethod
-    def embed_query(text: str) -> list:
+    @lru_cache(maxsize=512)
+    def _embed_cached(normalized_text: str) -> tuple:
         # Direct Gemini REST API requires an AIza... key; otherwise route via OpenRouter
         if settings.GEMINI_API_KEY.startswith('AIza'):
             try:
-                return EmbeddingService._embed_via_gemini(text)
+                return tuple(EmbeddingService._embed_via_gemini(normalized_text))
             except Exception:
                 if settings.OPENROUTER_API_KEY:
-                    return EmbeddingService._embed_via_openrouter(text)
+                    return tuple(EmbeddingService._embed_via_openrouter(normalized_text))
                 raise
         if settings.OPENROUTER_API_KEY:
-            return EmbeddingService._embed_via_openrouter(text)
-        return EmbeddingService._embed_via_gemini(text)
+            return tuple(EmbeddingService._embed_via_openrouter(normalized_text))
+        return tuple(EmbeddingService._embed_via_gemini(normalized_text))
+
+    @staticmethod
+    def embed_query(text: str) -> list:
+        normalized = ' '.join(text.strip().lower().split())
+        return list(EmbeddingService._embed_cached(normalized))

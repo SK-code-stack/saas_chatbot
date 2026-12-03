@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import toast from 'react-hot-toast'
@@ -13,12 +13,16 @@ export default function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
 
+  useEffect(() => {
+    router.prefetch('/dashboard')
+  }, [router])
+
   const handleSubmit = async (e) => {
     e.preventDefault()
     try {
       await login(email, password)
       toast.success('Signed in successfully')
-      router.push('/dashboard')
+      router.replace('/dashboard')
     } catch (err) {
       const msg =
         err.response?.data?.detail ||

@@ -28,6 +28,15 @@ class PublicChatView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
+        # Enforce monthly request quota
+        from apps.billing.quota import check_request_quota, record_request_usage
+        allowed, quota_err, _ = check_request_quota(request.user)
+        if not allowed:
+            return Response(
+                {'error': quota_err},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
         # Use system prompt from WidgetConfig if not provided in request
         if not system_prompt and hasattr(request, 'api_key') and request.api_key:
             try:
@@ -98,6 +107,7 @@ class PublicChatView(APIView):
                         sources=result['sources'],
                     ),
                 ])
+                record_request_usage(request.user)
             except Exception:
                 pass
 

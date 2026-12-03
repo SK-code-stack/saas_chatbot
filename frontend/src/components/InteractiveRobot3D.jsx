@@ -2,11 +2,20 @@
 
 import { useEffect, useRef, useState } from 'react'
 
-export default function InteractiveRobot3D({ darkMode }) {
+export default function InteractiveRobot3D({
+  darkMode,
+  compact = false,
+  blastOff = false,
+}) {
   const containerRef = useRef(null)
   const darkModeRef = useRef(darkMode)
+  const blastOffRef = useRef(blastOff)
   const spinRef = useRef({ active: false, startTime: 0, visualDark: darkMode })
   const [webglError, setWebglError] = useState(false)
+
+  useEffect(() => {
+    blastOffRef.current = blastOff
+  }, [blastOff])
 
   useEffect(() => {
     if (darkModeRef.current !== darkMode) {
@@ -72,13 +81,13 @@ export default function InteractiveRobot3D({ darkMode }) {
         const THREE = window.THREE
         if (!THREE || isDisposed || !container) return
 
-        const width = container.clientWidth || 460
-        const height = container.clientHeight || 440
+        const width = container.clientWidth || (compact ? 76 : 460)
+        const height = container.clientHeight || (compact ? 76 : 440)
 
         scene = new THREE.Scene()
 
         camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 100)
-        camera.position.set(0, 0.35, 8.8)
+        camera.position.set(0, 0.35, compact ? 6.2 : 8.8)
 
         renderer = new THREE.WebGLRenderer({
           antialias: true,
@@ -424,11 +433,13 @@ export default function InteractiveRobot3D({ darkMode }) {
         smileMouth.scale.set(0.001, 0.001, 0.001)
         headGroup.add(smileMouth)
 
-        const orbitGroup = new THREE.Group()
-        orbitGroup.position.y = 0.25
-        orbitGroup.rotation.x = 0.24
-        orbitGroup.rotation.z = -0.14
-        scene.add(orbitGroup)
+        const orbitItems = []
+        if (!compact) {
+          const orbitGroup = new THREE.Group()
+          orbitGroup.position.y = 0.25
+          orbitGroup.rotation.x = 0.24
+          orbitGroup.rotation.z = -0.14
+          scene.add(orbitGroup)
 
         const envBodyMat = new THREE.MeshStandardMaterial({
           color: 0x2563eb,
@@ -533,38 +544,40 @@ export default function InteractiveRobot3D({ darkMode }) {
           return g
         }
 
-        const orbitItems = []
-        const itemCount = 6
-        for (let i = 0; i < itemCount; i++) {
-          const item =
-            i % 2 === 0 ? createEnvelopeIcon() : createMessageBubbleIcon()
-          const angle = (i / itemCount) * Math.PI * 2
-          item.position.set(Math.cos(angle) * 2.35, 0, Math.sin(angle) * 2.35)
-          orbitGroup.add(item)
-          orbitItems.push({ mesh: item, baseAngle: angle })
+          const itemCount = 6
+          for (let i = 0; i < itemCount; i++) {
+            const item =
+              i % 2 === 0 ? createEnvelopeIcon() : createMessageBubbleIcon()
+            const angle = (i / itemCount) * Math.PI * 2
+            item.position.set(Math.cos(angle) * 2.35, 0, Math.sin(angle) * 2.35)
+            orbitGroup.add(item)
+            orbitItems.push({ mesh: item, baseAngle: angle })
+          }
         }
 
-        const shadowCanvas = document.createElement('canvas')
-        shadowCanvas.width = 128
-        shadowCanvas.height = 128
-        const sctx = shadowCanvas.getContext('2d')
-        const sgrad = sctx.createRadialGradient(64, 64, 6, 64, 64, 60)
-        sgrad.addColorStop(0, 'rgba(15, 23, 42, 0.32)')
-        sgrad.addColorStop(1, 'rgba(15, 23, 42, 0)')
-        sctx.fillStyle = sgrad
-        sctx.fillRect(0, 0, 128, 128)
-        const shadowTex = new THREE.CanvasTexture(shadowCanvas)
-        const shadowPlane = new THREE.Mesh(
-          new THREE.PlaneGeometry(2.6, 1.2),
-          new THREE.MeshBasicMaterial({
-            map: shadowTex,
-            transparent: true,
-            depthWrite: false,
-          })
-        )
-        shadowPlane.rotation.x = -Math.PI / 2
-        shadowPlane.position.y = -1.76
-        scene.add(shadowPlane)
+        if (!compact) {
+          const shadowCanvas = document.createElement('canvas')
+          shadowCanvas.width = 128
+          shadowCanvas.height = 128
+          const sctx = shadowCanvas.getContext('2d')
+          const sgrad = sctx.createRadialGradient(64, 64, 6, 64, 64, 60)
+          sgrad.addColorStop(0, 'rgba(15, 23, 42, 0.32)')
+          sgrad.addColorStop(1, 'rgba(15, 23, 42, 0)')
+          sctx.fillStyle = sgrad
+          sctx.fillRect(0, 0, 128, 128)
+          const shadowTex = new THREE.CanvasTexture(shadowCanvas)
+          const shadowPlane = new THREE.Mesh(
+            new THREE.PlaneGeometry(2.6, 1.2),
+            new THREE.MeshBasicMaterial({
+              map: shadowTex,
+              transparent: true,
+              depthWrite: false,
+            })
+          )
+          shadowPlane.rotation.x = -Math.PI / 2
+          shadowPlane.position.y = -1.76
+          scene.add(shadowPlane)
+        }
 
         resizeHandler = () => {
           if (!container || !renderer || !camera || isDisposed) return
@@ -631,9 +644,13 @@ export default function InteractiveRobot3D({ darkMode }) {
             (pointer.x * 0.22 - torsoGroup.rotation.y) * 0.07
           robotRoot.position.y = Math.sin(t * 1.8) * 0.04
 
-          const waveAngle = smileProgress * (2.2 + Math.sin(t * 7.5) * 0.28)
-          rightArm.rotation.z += (waveAngle - rightArm.rotation.z) * 0.14
-          leftArm.rotation.z = Math.sin(t * 1.8) * 0.05
+          const targetArmAngle = blastOffRef.current
+            ? 2.85
+            : smileProgress * (2.2 + Math.sin(t * 7.5) * 0.28)
+          rightArm.rotation.z += (targetArmAngle - rightArm.rotation.z) * 0.18
+          leftArm.rotation.z = blastOffRef.current
+            ? -0.25
+            : Math.sin(t * 1.8) * 0.05
 
           orbitItems.forEach((item, idx) => {
             const a = item.baseAngle + t * 0.48
@@ -696,12 +713,24 @@ export default function InteractiveRobot3D({ darkMode }) {
       }
       if (container) container.innerHTML = ''
     }
-  }, [])
+  }, [compact])
 
   if (webglError) {
     return (
-      <div className="relative w-full h-[380px] sm:h-[440px] flex items-center justify-center">
-        <div className="w-40 h-40 rounded-3xl bg-[#2563EB]/10 border border-[#2563EB]/30 flex items-center justify-center text-6xl shadow-lg">
+      <div
+        className={
+          compact
+            ? 'relative w-full h-full overflow-hidden flex items-center justify-center'
+            : 'relative w-full max-w-full overflow-hidden h-[300px] sm:h-[380px] lg:h-[440px] flex items-center justify-center'
+        }
+      >
+        <div
+          className={
+            compact
+              ? 'w-12 h-12 rounded-full bg-[#2563EB] text-white flex items-center justify-center text-2xl shadow-lg'
+              : 'w-40 h-40 rounded-3xl bg-[#2563EB]/10 border border-[#2563EB]/30 flex items-center justify-center text-6xl shadow-lg'
+          }
+        >
           🤖
         </div>
       </div>
@@ -711,7 +740,11 @@ export default function InteractiveRobot3D({ darkMode }) {
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-[380px] sm:h-[440px] flex items-center justify-center cursor-pointer select-none"
+      className={
+        compact
+          ? 'relative w-full h-full overflow-hidden flex items-center justify-center cursor-pointer select-none'
+          : 'relative w-full max-w-full overflow-hidden h-[300px] sm:h-[380px] lg:h-[440px] flex items-center justify-center cursor-pointer select-none'
+      }
       aria-label="Interactive 3D ChattiAI Robot Assistant"
     />
   )

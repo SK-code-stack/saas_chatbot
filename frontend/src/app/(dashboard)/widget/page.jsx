@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import toast from 'react-hot-toast'
 import { Copy, Send, X, Save } from 'lucide-react'
 import api, { API_BASE_URL, cachedGet, invalidateCache } from '../../../lib/api'
+import SystemPromptField from '../../../components/SystemPromptField'
 
 const DEFAULT_CFG = {
   bot_name: 'AI Assistant',
@@ -72,9 +73,17 @@ function WidgetStudioInner() {
 
   const handleSaveConfig = async () => {
     if (!selectedBotId) return
+    if (!(cfg.system_prompt || '').trim()) {
+      setWidgetTab('behavior')
+      toast.error('System prompt is required so your chatbot behaves accurately.')
+      return
+    }
     setSaving(true)
     try {
-      await api.put(`/api/keys/${selectedBotId}/widget-config/`, cfg)
+      await api.put(`/api/keys/${selectedBotId}/widget-config/`, {
+        ...cfg,
+        system_prompt: cfg.system_prompt.trim(),
+      })
       invalidateCache(`/api/keys/${selectedBotId}/widget-config/`)
       toast.success('Widget configuration published!')
     } catch {
@@ -114,14 +123,14 @@ function WidgetStudioInner() {
             theme, colors, and embed script independently.
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
           <label className="text-xs font-medium text-[#6B7280] shrink-0">
             Active Chatbot:
           </label>
           <select
             value={selectedBotId}
             onChange={(e) => setSelectedBotId(e.target.value)}
-            className="px-3.5 py-2 rounded-lg bg-[#F8F9FA] dark:bg-[#0C0E12] border border-[#E2E8F0] dark:border-[#232730] text-sm font-medium focus:outline-none focus:border-[#2563EB]"
+            className="w-full sm:w-auto min-w-0 px-3.5 py-2 rounded-lg bg-[#F8F9FA] dark:bg-[#0C0E12] border border-[#E2E8F0] dark:border-[#232730] text-sm font-medium focus:outline-none focus:border-[#2563EB]"
           >
             {bots.map((b) => (
               <option key={b.id} value={b.id}>
@@ -134,9 +143,9 @@ function WidgetStudioInner() {
 
       <div className="grid lg:grid-cols-12 gap-6">
         {/* Left Configuration Panel */}
-        <div className="lg:col-span-6 rounded-xl bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] shadow-sm overflow-hidden flex flex-col justify-between">
+        <div className="lg:col-span-6 min-w-0 rounded-xl bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] shadow-sm overflow-hidden flex flex-col justify-between">
           <div>
-            <div className="grid grid-cols-4 border-b border-[#E2E8F0] dark:border-[#232730] text-xs font-medium">
+            <div className="grid grid-cols-2 sm:grid-cols-4 border-b border-[#E2E8F0] dark:border-[#232730] text-xs font-medium">
               {[
                 { id: 'branding', label: 'Branding' },
                 { id: 'colors', label: 'Colors & Theme' },
@@ -158,7 +167,7 @@ function WidgetStudioInner() {
               ))}
             </div>
 
-            <div className="p-6 space-y-5">
+            <div className="p-4 sm:p-6 space-y-5">
               {widgetTab === 'branding' && (
                 <>
                   <div>
@@ -221,7 +230,7 @@ function WidgetStudioInner() {
                     <label className="block text-xs font-semibold text-[#6B7280] uppercase tracking-wider mb-2.5">
                       Light Mode Colors
                     </label>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-xs font-medium mb-1.5">
                           Primary Color
@@ -293,7 +302,7 @@ function WidgetStudioInner() {
 
                     {(cfg.allow_user_toggle || cfg.force_dark_mode) && (
                       <div className="mt-4 p-3.5 rounded-lg bg-[#F8F9FA] dark:bg-[#0C0E12] border border-[#E2E8F0] dark:border-[#232730] space-y-4">
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <div>
                             <label className="block text-xs font-medium mb-1.5">
                               Dark Mode Primary
@@ -386,19 +395,16 @@ function WidgetStudioInner() {
 
               {widgetTab === 'behavior' && (
                 <div className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-medium mb-1.5">
-                      System Prompt for {selectedBot?.name || 'Chatbot'}
-                    </label>
-                    <textarea
-                      rows={5}
-                      value={cfg.system_prompt || ''}
-                      onChange={(e) =>
-                        setCfg((c) => ({ ...c, system_prompt: e.target.value }))
-                      }
-                      className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8F9FA] dark:bg-[#0C0E12] border border-[#E2E8F0] dark:border-[#232730] text-xs leading-relaxed"
-                    />
-                  </div>
+                  <SystemPromptField
+                    label={`System Prompt for ${selectedBot?.name || 'Chatbot'}`}
+                    value={cfg.system_prompt || ''}
+                    onChange={(val) =>
+                      setCfg((c) => ({ ...c, system_prompt: val }))
+                    }
+                    documentIds={selectedBot?.document_ids || []}
+                    rows={5}
+                    required
+                  />
                   <p className="text-xs text-[#6B7280]">
                     Grounded against {(selectedBot?.document_ids || []).length}{' '}
                     linked Knowledge Base document(s).
@@ -450,7 +456,7 @@ function WidgetStudioInner() {
         </div>
 
         {/* Right Live Interactive Preview */}
-        <div className="lg:col-span-6 rounded-xl border border-[#E2E8F0] dark:border-[#232730] bg-[#F1F5F9] dark:bg-[#090B0E] p-5 flex flex-col justify-between min-h-[500px] relative overflow-hidden">
+        <div className="lg:col-span-6 min-w-0 rounded-xl border border-[#E2E8F0] dark:border-[#232730] bg-[#F1F5F9] dark:bg-[#090B0E] p-4 sm:p-5 flex flex-col justify-between min-h-[440px] sm:min-h-[500px] relative overflow-hidden">
           <div className="flex items-center justify-between z-10">
             <span className="text-xs font-medium text-[#6B7280]">
               Live Preview · {selectedBot?.name || 'Widget'}

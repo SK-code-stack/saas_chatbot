@@ -11,7 +11,7 @@ _session.mount('https://', _adapter)
 class ChatbotService:
 
     @staticmethod
-    def ask(question, document_ids, system_prompt, chat_history=None, top_k=5):
+    def ask(question, document_ids, system_prompt, chat_history=None, top_k=3):
         try:
             payload = {
                 'question': question,

@@ -11,8 +11,91 @@
   body {
     margin: 0;
     padding: 0;
+    overflow-x: clip;
+    max-width: 100%;
     transition: background-color 0.2s, color 0.2s;
   }
+}
+
+@keyframes caret-blink {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+.animate-caret {
+  animation: caret-blink 0.9s step-end infinite;
+}
+
+@keyframes thruster-flicker {
+  0%, 100% {
+    transform: scaleY(0.92) scaleX(0.96);
+    opacity: 0.9;
+  }
+  25% {
+    transform: scaleY(1.16) scaleX(1.04);
+    opacity: 1;
+  }
+  50% {
+    transform: scaleY(0.84) scaleX(0.92);
+    opacity: 0.85;
+  }
+  75% {
+    transform: scaleY(1.1) scaleX(1.02);
+    opacity: 0.98;
+  }
+}
+
+@keyframes thruster-core {
+  0%, 100% {
+    transform: scaleY(0.88) scaleX(0.94);
+    opacity: 0.95;
+  }
+  50% {
+    transform: scaleY(1.22) scaleX(1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes thruster-spark {
+  0% {
+    transform: translateY(0) scale(1);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(18px) scale(0.2);
+    opacity: 0;
+  }
+}
+
+@keyframes bot-hover {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.animate-thruster-flame {
+  transform-origin: top center;
+  animation: thruster-flicker 0.24s ease-in-out infinite;
+}
+
+.animate-thruster-core {
+  transform-origin: top center;
+  animation: thruster-core 0.16s ease-in-out infinite;
+}
+
+.animate-thruster-spark {
+  animation: thruster-spark 0.65s ease-out infinite;
+}
+
+.animate-bot-hover {
+  animation: bot-hover 2.2s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

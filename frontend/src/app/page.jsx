@@ -64,12 +64,14 @@ export default function LandingPage() {
     let timer
 
     if (!heroIsDeleting && heroTypedText === currentPhrase) {
-      timer = setTimeout(() => setHeroIsDeleting(true), 1800)
+      timer = setTimeout(() => setHeroIsDeleting(true), 1600)
     } else if (heroIsDeleting && heroTypedText === '') {
-      setHeroIsDeleting(false)
-      setHeroPhraseIdx((prev) => (prev + 1) % HERO_PHRASES.length)
+      timer = setTimeout(() => {
+        setHeroIsDeleting(false)
+        setHeroPhraseIdx((prev) => (prev + 1) % HERO_PHRASES.length)
+      }, 220)
     } else {
-      const speed = heroIsDeleting ? 38 : 68
+      const speed = heroIsDeleting ? 32 : 55
       timer = setTimeout(() => {
         const nextLength = heroTypedText.length + (heroIsDeleting ? -1 : 1)
         setHeroTypedText(currentPhrase.slice(0, nextLength))
@@ -82,9 +84,9 @@ export default function LandingPage() {
   }, [heroPhraseIdx, heroTypedText, heroIsDeleting])
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] dark:bg-[#0C0E12] text-[#111827] dark:text-[#F3F4F6] transition-colors">
-      {/* Sticky Minimal Navbar */}
-      <header className="sticky top-0 z-40 bg-[#F8F9FA]/90 dark:bg-[#0C0E12]/90 backdrop-blur-md border-b border-[#E2E8F0] dark:border-[#232730]">
+    <div className="min-h-screen w-full overflow-x-clip bg-[#F8F9FA] dark:bg-[#0C0E12] text-[#111827] dark:text-[#F3F4F6] transition-colors pt-16">
+      {/* Fixed Minimal Navbar */}
+      <header className="fixed top-0 inset-x-0 z-50 bg-[#F8F9FA]/95 dark:bg-[#0C0E12]/95 backdrop-blur-md border-b border-[#E2E8F0] dark:border-[#232730]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <BrandLogo href="/" />
 
@@ -239,16 +241,16 @@ export default function LandingPage() {
       </header>
 
       {/* Hero Section with Interactive 3D Robot */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-16 lg:pt-12 lg:pb-24 overflow-visible">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-16 lg:pt-12 lg:pb-24 overflow-x-clip">
         <div className="grid lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-          <ScrollReveal variant="fade-right" duration={700} className="lg:col-span-7 space-y-6 relative z-10">
-            <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-bold tracking-tight leading-[1.12] text-[#111827] dark:text-[#F9FAFB]">
+          <ScrollReveal variant="fade-right" duration={700} className="lg:col-span-7 min-w-0 space-y-6 relative z-10">
+            <h1 className="text-3xl sm:text-5xl lg:text-[54px] font-bold tracking-tight leading-[1.15] text-[#111827] dark:text-[#F9FAFB]">
               <span className="block">Turn your company documents into</span>
-              <span className="flex items-baseline min-h-[1.18em] mt-1 text-[#2563EB] dark:text-[#60A5FA]">
-                <span>{heroTypedText}</span>
+              <span className="block min-h-[2.35em] sm:min-h-[1.2em] mt-1 text-[#2563EB] dark:text-[#60A5FA]">
+                <span>{heroTypedText || '\u200B'}</span>
                 <span
                   aria-hidden="true"
-                  className="inline-block w-[3px] h-[0.9em] ml-1 translate-y-[0.06em] bg-[#2563EB] dark:bg-[#60A5FA] animate-pulse"
+                  className="inline-block w-[3px] h-[0.88em] ml-0.5 align-[-0.1em] rounded-full bg-[#2563EB] dark:bg-[#60A5FA] animate-caret"
                 />
               </span>
             </h1>
@@ -282,8 +284,10 @@ export default function LandingPage() {
             </div>
           </ScrollReveal>
 
-          <ScrollReveal variant="zoom-in" delay={150} duration={750} className="lg:col-span-5 relative z-20 lg:-ml-6">
-            <InteractiveRobot3D darkMode={darkMode} />
+          <ScrollReveal variant="zoom-in" delay={150} duration={750} className="lg:col-span-5 min-w-0 relative z-20 lg:-ml-6">
+            <div id="hero-robot-anchor">
+              <InteractiveRobot3D darkMode={darkMode} />
+            </div>
           </ScrollReveal>
         </div>
       </section>
@@ -291,7 +295,7 @@ export default function LandingPage() {
       {/* How It Works (3-Step Flow) */}
       <section
         id="how-it-works"
-        className="border-y border-[#E2E8F0] dark:border-[#232730] bg-white dark:bg-[#14171D] py-16 lg:py-20"
+        className="scroll-mt-20 border-y border-[#E2E8F0] dark:border-[#232730] bg-white dark:bg-[#14171D] py-16 lg:py-20 overflow-x-clip"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <ScrollReveal variant="fade-up" className="max-w-2xl mb-12">
@@ -356,7 +360,7 @@ export default function LandingPage() {
       {/* Dual-Role Section */}
       <section
         id="dual-role"
-        className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24"
+        className="scroll-mt-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24 overflow-x-clip"
       >
         <ScrollReveal variant="fade-up" className="max-w-2xl mb-12">
           <p className="text-xs font-semibold uppercase tracking-wider text-[#2563EB] mb-2">
@@ -368,8 +372,8 @@ export default function LandingPage() {
         </ScrollReveal>
 
         <div className="grid lg:grid-cols-2 gap-8">
-          <ScrollReveal variant="fade-right" delay={80} className="h-full">
-            <div className="h-full p-7 rounded-xl bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between">
+          <ScrollReveal variant="fade-right" delay={80} className="h-full min-w-0">
+            <div className="h-full min-w-0 p-5 sm:p-7 rounded-xl bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between">
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-emerald-500/10 text-[#059669] text-xs font-semibold mb-4">
                 <Palette className="w-3.5 h-3.5" />
@@ -406,10 +410,10 @@ export default function LandingPage() {
             </div>
           </ScrollReveal>
 
-          <ScrollReveal variant="fade-left" delay={160} className="h-full">
-            <div className="h-full p-7 rounded-xl bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between gap-2 mb-4">
+          <ScrollReveal variant="fade-left" delay={160} className="h-full min-w-0">
+            <div className="h-full min-w-0 p-5 sm:p-7 rounded-xl bg-white dark:bg-[#14171D] border border-[#E2E8F0] dark:border-[#232730] shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <span className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-[#2563EB]/10 text-[#2563EB] text-xs font-semibold">
                   <Terminal className="w-3.5 h-3.5" />
                   For Developers
@@ -439,7 +443,7 @@ export default function LandingPage() {
                 Query your vectorized documents directly from any backend or
                 mobile app with structured citation metadata.
               </p>
-              <pre className="p-4 rounded-lg bg-[#0C0E12] text-slate-200 font-mono text-xs overflow-x-auto leading-relaxed mb-6 border border-[#232730]">
+              <pre className="p-4 rounded-lg bg-[#0C0E12] text-slate-200 font-mono text-xs overflow-x-auto max-w-full leading-relaxed mb-6 border border-[#232730]">
                 {landingSnippetTab === 'curl' &&
                   `curl -X POST http://localhost:8000/api/keys/chat/ \\\n  -H "Authorization: Api-Key sk_live_98f2...a41c" \\\n  -H "Content-Type: application/json" \\\n  -d '{"question": "What is our SLA uptime?"}'`}
                 {landingSnippetTab === 'js' &&
@@ -463,7 +467,7 @@ export default function LandingPage() {
       {/* Pricing Section */}
       <section
         id="pricing"
-        className="border-t border-[#E2E8F0] dark:border-[#232730] bg-white dark:bg-[#14171D] py-16 lg:py-24"
+        className="scroll-mt-20 border-t border-[#E2E8F0] dark:border-[#232730] bg-white dark:bg-[#14171D] py-16 lg:py-24 overflow-x-clip"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <ScrollReveal variant="fade-up" className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-12">
@@ -601,10 +605,10 @@ export default function LandingPage() {
       {/* About Section */}
       <section
         id="about"
-        className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24"
+        className="scroll-mt-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24 overflow-x-clip"
       >
         <div className="grid lg:grid-cols-12 gap-10 items-center">
-          <ScrollReveal variant="fade-right" className="lg:col-span-6 space-y-5">
+          <ScrollReveal variant="fade-right" className="lg:col-span-6 min-w-0 space-y-5">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#2563EB]">
               About ChattiAI
             </p>
@@ -617,7 +621,7 @@ export default function LandingPage() {
               every answer is anchored in your actual PDFs, spreadsheets, and
               documentation—with exact page citations.
             </p>
-            <div className="grid grid-cols-3 gap-4 pt-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 pt-2">
               {[
                 { value: '<150ms', label: 'Vector Search' },
                 { value: '99.9%', label: 'Uptime SLA' },
@@ -681,11 +685,11 @@ export default function LandingPage() {
       {/* Contact Us Section */}
       <section
         id="contact"
-        className="border-t border-[#E2E8F0] dark:border-[#232730] bg-white dark:bg-[#14171D] py-16 lg:py-24"
+        className="scroll-mt-20 border-t border-[#E2E8F0] dark:border-[#232730] bg-white dark:bg-[#14171D] py-16 lg:py-24 overflow-x-clip"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid lg:grid-cols-12 gap-10">
-            <ScrollReveal variant="fade-right" className="lg:col-span-5 space-y-5">
+            <ScrollReveal variant="fade-right" className="lg:col-span-5 min-w-0 space-y-5">
               <p className="text-xs font-semibold uppercase tracking-wider text-[#2563EB]">
                 Contact Us
               </p>
@@ -722,7 +726,7 @@ export default function LandingPage() {
               </div>
             </ScrollReveal>
 
-            <ScrollReveal variant="fade-left" delay={100} className="lg:col-span-7">
+            <ScrollReveal variant="fade-left" delay={100} className="lg:col-span-7 min-w-0">
               <form
                 onSubmit={(e) => {
                   e.preventDefault()
@@ -736,7 +740,7 @@ export default function LandingPage() {
                     message: '',
                   })
                 }}
-                className="p-7 rounded-xl bg-[#F8F9FA] dark:bg-[#0C0E12] border border-[#E2E8F0] dark:border-[#232730] shadow-sm space-y-4"
+                className="p-5 sm:p-7 rounded-xl bg-[#F8F9FA] dark:bg-[#0C0E12] border border-[#E2E8F0] dark:border-[#232730] shadow-sm space-y-4"
               >
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
@@ -908,8 +912,8 @@ export default function LandingPage() {
           </div>
 
           <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#6B7280]">
-            <p>© {new Date().getFullYear()} ChattiAI Inc. All rights reserved.</p>
-            <div className="flex items-center gap-6">
+            <p className="text-center sm:text-left">© {new Date().getFullYear()} ChattiAI Inc. All rights reserved.</p>
+            <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
               <a
                 href="#pricing"
                 className="hover:text-[#111827] dark:hover:text-white"

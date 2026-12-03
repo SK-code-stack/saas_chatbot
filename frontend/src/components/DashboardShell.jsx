@@ -24,7 +24,7 @@ import OvalSkeletonLoader from './OvalSkeletonLoader'
 import { DashboardNavContext } from './DashboardNavContext'
 import { useThemeStore } from '../store/themeStore'
 import { useAuthStore } from '../store/authStore'
-import { cachedGet } from '../lib/api'
+import { cachedGet, invalidateCache } from '../lib/api'
 
 // Code-split dashboard tabs so each route stays lightweight while keeping instant client switching
 const TabLoader = () => <OvalSkeletonLoader variant="dashboard" />
@@ -100,10 +100,26 @@ export default function DashboardShell() {
 
   useEffect(() => {
     if (!isAuthenticated) return
-    cachedGet('/api/billing/subscription/', 60000)
-      .then((data) => setSubscription(data))
-      .catch(() => {})
-  }, [isAuthenticated])
+    router.prefetch('/login')
+    const fetchSub = (force = false) => {
+      if (force) invalidateCache('/api/billing/subscription/')
+      cachedGet('/api/billing/subscription/', 5000)
+        .then((data) => setSubscription(data))
+        .catch(() => {})
+    }
+    fetchSub()
+    const onUsageUpdated = () => {
+      // Optimistically bump local count immediately, then sync exact count from backend
+      setSubscription((prev) =>
+        prev
+          ? { ...prev, requests_this_month: (prev.requests_this_month ?? 0) + 1 }
+          : prev
+      )
+      setTimeout(() => fetchSub(true), 400)
+    }
+    window.addEventListener('chattiai:usage-updated', onUsageUpdated)
+    return () => window.removeEventListener('chattiai:usage-updated', onUsageUpdated)
+  }, [isAuthenticated, router])
 
   if (!initialized || !isAuthenticated) {
     return <OvalSkeletonLoader variant="dashboard" />
@@ -120,9 +136,9 @@ export default function DashboardShell() {
   const reqUsed = subscription?.requests_this_month ?? 0
   const reqLimit = subscription?.plan?.max_requests_per_month ?? 100
 
-  const handleLogout = async () => {
-    await logout()
-    router.push('/login')
+  const handleLogout = () => {
+    logout()
+    router.replace('/login')
   }
 
   const renderActiveTab = () => {
@@ -149,7 +165,13 @@ export default function DashboardShell() {
 
   return (
     <DashboardNavContext.Provider value={{ activePath, navigateTab }}>
-      <div className="min-h-screen bg-[#F8F9FA] dark:bg-[#0C0E12] text-[#111827] dark:text-[#F3F4F6] flex">
+      <div
+        className={`${
+          activePath === '/chat'
+            ? 'h-[100dvh] overflow-hidden'
+            : 'min-h-screen'
+        } w-full overflow-x-clip bg-[#F8F9FA] dark:bg-[#0C0E12] text-[#111827] dark:text-[#F3F4F6] flex`}
+      >
         {/* Desktop Collapsible Sidebar */}
         <aside
           className={`hidden lg:flex flex-col justify-between border-r border-[#E2E8F0] dark:border-[#232730] bg-white dark:bg-[#14171D] transition-all duration-200 shrink-0 ${
@@ -226,7 +248,7 @@ export default function DashboardShell() {
               onClick={() => setMobileSidebarOpen(false)}
               className="fixed inset-0 bg-black/40"
             />
-            <div className="relative w-64 bg-white dark:bg-[#14171D] p-4 flex flex-col justify-between z-10">
+            <div className="relative w-64 max-w-[85vw] h-full overflow-y-auto bg-white dark:bg-[#14171D] p-4 flex flex-col justify-between z-10 shadow-xl">
               <div>
                 <div className="flex items-center justify-between pb-4 border-b border-[#E2E8F0] dark:border-[#232730]">
                   <BrandLogo
@@ -279,30 +301,35 @@ export default function DashboardShell() {
         )}
 
         {/* Main Content Area */}
-        <div className="flex-1 flex flex-col min-w-0">
-          <header className="h-16 px-4 sm:px-6 border-b border-[#E2E8F0] dark:border-[#232730] bg-white dark:bg-[#14171D] flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
+        <div
+          className={`flex-1 flex flex-col min-w-0 w-full ${
+            activePath === '/chat' ? 'h-full overflow-hidden' : ''
+          }`}
+        >
+          <header className="sticky top-0 z-30 h-16 px-3 sm:px-6 border-b border-[#E2E8F0] dark:border-[#232730] bg-white/95 dark:bg-[#14171D]/95 backdrop-blur-md flex items-center justify-between gap-2 sm:gap-4">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileSidebarOpen(true)}
-                className="lg:hidden p-2 rounded-lg border border-[#E2E8F0] dark:border-[#232730]"
+                className="lg:hidden p-2 rounded-lg border border-[#E2E8F0] dark:border-[#232730] shrink-0"
+                aria-label="Open navigation menu"
               >
                 <Menu className="w-4 h-4" />
               </button>
-              <div className="flex items-center gap-2 text-sm">
-                <span className="text-[#6B7280] hidden sm:inline">
+              <div className="flex items-center gap-2 text-sm min-w-0">
+                <span className="text-[#6B7280] hidden sm:inline truncate max-w-[180px]">
                   {user?.company_name || user?.email}
                 </span>
-                <ChevronRight className="w-4 h-4 text-[#6B7280] hidden sm:inline" />
-                <h1 className="font-semibold">{currentNav.label}</h1>
+                <ChevronRight className="w-4 h-4 text-[#6B7280] hidden sm:inline shrink-0" />
+                <h1 className="font-semibold truncate">{currentNav.label}</h1>
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
               <button
                 type="button"
                 onClick={() => navigateTab('/billing')}
-                className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F8F9FA] dark:bg-[#0C0E12] border border-[#E2E8F0] dark:border-[#232730] text-xs font-mono"
+                className="hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F8F9FA] dark:bg-[#0C0E12] border border-[#E2E8F0] dark:border-[#232730] text-xs font-mono"
               >
                 <span className="w-2 h-2 rounded-full bg-[#059669]" />
                 {reqUsed.toLocaleString()} /{' '}
@@ -318,7 +345,7 @@ export default function DashboardShell() {
               <button
                 type="button"
                 onClick={() => navigateTab('/settings')}
-                className="w-8 h-8 rounded-full bg-[#2563EB] text-white text-xs font-bold flex items-center justify-center"
+                className="w-8 h-8 rounded-full bg-[#2563EB] text-white text-xs font-bold flex items-center justify-center shrink-0"
                 title={user?.email || 'Settings'}
               >
                 {initials}
@@ -328,7 +355,7 @@ export default function DashboardShell() {
                 type="button"
                 onClick={handleLogout}
                 title="Sign Out"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-[#232730] text-xs font-medium text-[#4B5563] dark:text-[#9CA3AF] hover:text-[#DC2626] hover:border-[#DC2626]/50 transition-colors"
+                className="inline-flex items-center gap-1.5 p-2 sm:px-3 sm:py-1.5 rounded-lg border border-[#E2E8F0] dark:border-[#232730] text-xs font-medium text-[#4B5563] dark:text-[#9CA3AF] hover:text-[#DC2626] hover:border-[#DC2626]/50 transition-colors"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Sign Out</span>
@@ -336,7 +363,13 @@ export default function DashboardShell() {
             </div>
           </header>
 
-          <main className="p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+          <main
+            className={
+              activePath === '/chat'
+                ? 'flex-1 min-h-0 overflow-hidden p-0 sm:p-4 max-w-7xl w-full mx-auto min-w-0 flex flex-col'
+                : 'p-3 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto min-w-0 overflow-x-clip'
+            }
+          >
             {renderActiveTab()}
           </main>
         </div>

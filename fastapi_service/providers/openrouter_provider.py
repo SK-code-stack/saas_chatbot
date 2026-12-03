@@ -56,10 +56,9 @@ class OpenRouterProvider(BaseProvider):
 
         messages = self._build_messages(question, context, system_prompt, chat_history)
 
-        # Try each model in order; fall back on error
+        # Try models in priority order (fastest first); fall back only on error
         last_error = None
-        for _ in range(len(self.models)):
-            model = self._next_model()
+        for model in self.models:
             try:
                 response = _http_client.post(
                     f"{self.base_url}/chat/completions",
@@ -72,10 +71,10 @@ class OpenRouterProvider(BaseProvider):
                     json={
                         "model": model,
                         "messages": messages,
-                        "max_tokens": 1024,
+                        "max_tokens": 400,
                         "temperature": 0.3,
                     },
-                    timeout=30.0,
+                    timeout=15.0,
                 )
                 response.raise_for_status()
                 data = response.json()

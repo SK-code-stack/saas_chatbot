@@ -33,11 +33,13 @@ class APIKeyViewSet(viewsets.GenericViewSet):
         serializer = APIKeyCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        # Limit to 5 keys per user
-        if self.get_queryset().count() >= 5:
+        # Enforce plan chatbot / API key limit
+        from apps.billing.quota import check_api_key_quota
+        allowed, quota_err = check_api_key_quota(request.user)
+        if not allowed:
             return Response(
-                {'error': 'Maximum 5 API keys allowed per account'},
-                status=status.HTTP_400_BAD_REQUEST
+                {'error': quota_err},
+                status=status.HTTP_403_FORBIDDEN,
             )
 
         raw_key, hashed, prefix = APIKey.generate_key()
@@ -71,25 +73,18 @@ class APIKeyViewSet(viewsets.GenericViewSet):
     # ── Revoke key ─────────────────────────────────────────────────
     @action(detail=True, methods=['post'])
     def revoke(self, request, pk=None):
-        try:
-            api_key = self.get_queryset().get(id=pk)
-        except APIKey.DoesNotExist:
+        updated = APIKey.objects.filter(id=pk, user=request.user).update(is_active=False)
+        if not updated:
             return Response({'error': 'Key not found'}, status=status.HTTP_404_NOT_FOUND)
-
-        api_key.is_active = False
-        api_key.save(update_fields=['is_active'])
-        return Response({'message': f'Key {api_key.key_prefix}... revoked'})
+        return Response({'message': 'Key revoked'})
 
     # ── Delete key ─────────────────────────────────────────────────
     @action(detail=True, methods=['delete'])
     def delete_key(self, request, pk=None):
-        try:
-            api_key = self.get_queryset().get(id=pk)
-        except APIKey.DoesNotExist:
+        deleted, _ = APIKey.objects.filter(id=pk, user=request.user).delete()
+        if not deleted:
             return Response({'error': 'Key not found'}, status=status.HTTP_404_NOT_FOUND)
-
-        api_key.delete()
-        return Response({'message': 'Key deleted'}, status=status.HTTP_204_NO_CONTENT)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     def destroy(self, request, pk=None):
         return self.delete_key(request, pk)

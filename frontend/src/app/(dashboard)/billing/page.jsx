@@ -14,7 +14,7 @@ export default function BillingPage() {
   useEffect(() => {
     Promise.all([
       cachedGet('/api/billing/plans/', 60000),
-      cachedGet('/api/billing/subscription/', 60000),
+      cachedGet('/api/billing/subscription/', 5000),
     ])
       .then(([plansData, subData]) => {
         setPlans(Array.isArray(plansData) ? plansData : [])

@@ -23,24 +23,9 @@ class SubscriptionView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        try:
-            sub = request.user.subscription
-            return Response(SubscriptionSerializer(sub).data)
-        except Subscription.DoesNotExist:
-            # Auto-assign free plan if no subscription exists
-            try:
-                free_plan = Plan.objects.get(name=Plan.FREE)
-                sub = Subscription.objects.create(
-                    user=request.user,
-                    plan=free_plan,
-                    status=Subscription.STATUS_ACTIVE,
-                )
-                return Response(SubscriptionSerializer(sub).data)
-            except Plan.DoesNotExist:
-                return Response(
-                    {'error': 'No subscription found and no free plan configured.'},
-                    status=status.HTTP_404_NOT_FOUND
-                )
+        from .quota import get_or_create_subscription
+        sub = get_or_create_subscription(request.user)
+        return Response(SubscriptionSerializer(sub).data)
 
 
 class CheckoutView(APIView):

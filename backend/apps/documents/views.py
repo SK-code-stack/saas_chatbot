@@ -35,6 +35,16 @@ class DocumentViewSet(viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
 
         file = serializer.validated_data['file']
+
+        # Enforce plan document count & file size limits before uploading
+        from apps.billing.quota import check_document_quota
+        allowed, quota_err = check_document_quota(request.user, file.size)
+        if not allowed:
+            return Response(
+                {'error': quota_err},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         file_type = file.name.rsplit('.', 1)[-1].lower()
         title = file.name.rsplit('.', 1)[0]
 
@@ -127,7 +137,7 @@ class DocumentViewSet(viewsets.ModelViewSet):
         })
 
     def destroy(self, request, pk=None):
-        document = self.get_object()
-        # TODO: also delete from Supabase storage in Phase 4
-        document.delete()
-        return Response({'message': 'Document deleted'}, status=status.HTTP_204_NO_CONTENT)
+        deleted, _ = Document.objects.filter(id=pk, user=request.user).delete()
+        if not deleted:
+            return Response({'error': 'Document not found'}, status=status.HTTP_404_NOT_FOUND)
+        return Response(status=status.HTTP_204_NO_CONTENT)

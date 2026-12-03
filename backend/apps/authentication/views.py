@@ -1,3 +1,4 @@
+import threading
 from django.contrib.auth import authenticate
 from rest_framework import viewsets, serializers, status
 from rest_framework.decorators import action
@@ -50,7 +51,11 @@ class AuthViewSet(viewsets.GenericViewSet):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         pending = serializer.save()
-        EmailService.send_otp_email(pending.email, pending.otp, pending.first_name)
+        threading.Thread(
+            target=EmailService.send_otp_email,
+            args=(pending.email, pending.otp, pending.first_name),
+            daemon=True,
+        ).start()
         return Response({
             'message': 'OTP sent to your email. Verify to activate account.',
             'email': pending.email
@@ -93,7 +98,11 @@ class AuthViewSet(viewsets.GenericViewSet):
         user.save()
         pending.delete()
 
-        EmailService.send_welcome_email(user)
+        threading.Thread(
+            target=EmailService.send_welcome_email,
+            args=(user,),
+            daemon=True,
+        ).start()
 
         refresh = RefreshToken.for_user(user)
         return Response({
@@ -126,7 +135,11 @@ class AuthViewSet(viewsets.GenericViewSet):
         otp_code = f"{randbelow(10000):04d}"
         expires_at = timezone.now() + timedelta(minutes=20)
         pending.refresh_otp(otp_code, expires_at)
-        EmailService.send_otp_email(pending.email, otp_code, pending.first_name)
+        threading.Thread(
+            target=EmailService.send_otp_email,
+            args=(pending.email, otp_code, pending.first_name),
+            daemon=True,
+        ).start()
 
         return Response({'message': 'New OTP sent to your email'})
 

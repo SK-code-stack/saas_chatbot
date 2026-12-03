@@ -77,9 +77,9 @@ DATABASES = {
             default=config('DATABASE_URL'),
             conn_max_age=600,
         ),
-        'CONN_HEALTH_CHECKS': True,
+        'CONN_HEALTH_CHECKS': False,
         'OPTIONS': {
-            'connect_timeout': 10,
+            'connect_timeout': 30,
         },
     }
 }
@@ -124,7 +124,7 @@ REST_FRAMEWORK = {
 
 # ── JWT ───────────────────────────────────────────────────────────
 SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=config('JWT_ACCESS_TOKEN_LIFETIME_MINUTES', default=60, cast=int)),
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=config('JWT_ACCESS_TOKEN_LIFETIME_MINUTES', default=1440, cast=int)),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=config('JWT_REFRESH_TOKEN_LIFETIME_DAYS', default=7, cast=int)),
     'ROTATE_REFRESH_TOKENS': True,
     'BLACKLIST_AFTER_ROTATION': True,
