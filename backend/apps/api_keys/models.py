@@ -118,6 +118,10 @@ class WidgetConfig(models.Model):
         null=True, blank=True,
         help_text='URL or data URI of custom icon image'
     )
+    show_icon_bg = models.BooleanField(
+        default=False,
+        help_text='Show primary circle background behind custom uploaded icon'
+    )
     icon_emoji = models.CharField(
         max_length=8, default='💬',
         help_text='Fallback emoji if no custom icon'

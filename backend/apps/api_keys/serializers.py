@@ -12,7 +12,7 @@ class WidgetConfigSerializer(serializers.ModelSerializer):
             'light_primary_color', 'light_secondary_color',
             'dark_primary_color', 'dark_secondary_color',
             'force_dark_mode', 'allow_user_toggle',
-            'icon_url', 'icon_emoji', 'position',
+            'icon_url', 'show_icon_bg', 'icon_emoji', 'position',
             'system_prompt',
         ]
 

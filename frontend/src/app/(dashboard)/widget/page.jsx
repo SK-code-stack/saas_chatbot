@@ -3,9 +3,30 @@
 import { Suspense, useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import toast from 'react-hot-toast'
-import { Copy, Send, X, Save } from 'lucide-react'
+import { Copy, Send, X, Save, Upload, Trash2, Loader2 } from 'lucide-react'
 import api, { API_BASE_URL, cachedGet, invalidateCache } from '../../../lib/api'
 import SystemPromptField from '../../../components/SystemPromptField'
+
+const DEFAULT_EMOJIS = ['🤖', '💬', '⚡', '💼', '🛡️', '📚']
+const CUSTOM_ICONS_STORAGE_KEY = 'chattiai_custom_widget_icons'
+
+function readStoredCustomIcons() {
+  if (typeof window === 'undefined') return []
+  try {
+    const raw = localStorage.getItem(CUSTOM_ICONS_STORAGE_KEY)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+function writeStoredCustomIcons(icons) {
+  if (typeof window === 'undefined') return
+  try {
+    localStorage.setItem(CUSTOM_ICONS_STORAGE_KEY, JSON.stringify(icons))
+  } catch {}
+}
 
 const DEFAULT_CFG = {
   bot_name: 'AI Assistant',
@@ -16,6 +37,8 @@ const DEFAULT_CFG = {
   dark_secondary_color: '#14171D',
   force_dark_mode: false,
   allow_user_toggle: true,
+  icon_url: null,
+  show_icon_bg: false,
   icon_emoji: '🤖',
   position: 'bottom-right',
   system_prompt: '',
@@ -33,6 +56,8 @@ function WidgetStudioInner() {
   const [selectedBotId, setSelectedBotId] = useState('')
   const [cfg, setCfg] = useState(DEFAULT_CFG)
   const [saving, setSaving] = useState(false)
+  const [customIcons, setCustomIcons] = useState([])
+  const [uploadingIcon, setUploadingIcon] = useState(false)
 
   const [widgetTab, setWidgetTab] = useState('branding')
   const [widgetPreviewDark, setWidgetPreviewDark] = useState(false)
@@ -57,6 +82,10 @@ function WidgetStudioInner() {
   }, [botParam])
 
   useEffect(() => {
+    setCustomIcons(readStoredCustomIcons())
+  }, [])
+
+  useEffect(() => {
     if (!selectedBotId) return
     cachedGet(`/api/keys/${selectedBotId}/widget-config/`)
       .then((data) => {
@@ -65,9 +94,64 @@ function WidgetStudioInner() {
         setWidgetMessages([
           { role: 'assistant', text: merged.welcome_message },
         ])
+        if (merged.icon_url) {
+          setCustomIcons((prev) => {
+            if (prev.includes(merged.icon_url)) return prev
+            const next = [merged.icon_url, ...prev]
+            writeStoredCustomIcons(next)
+            return next
+          })
+        }
       })
       .catch(() => {})
   }, [selectedBotId])
+
+  const handleUploadIcon = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file || !selectedBotId) return
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error('Icon must be under 2 MB')
+      return
+    }
+    setUploadingIcon(true)
+    try {
+      const formData = new FormData()
+      formData.append('icon', file)
+      const res = await api.post(
+        `/api/keys/${selectedBotId}/widget-icon/`,
+        formData,
+        { headers: { 'Content-Type': 'multipart/form-data' } }
+      )
+      const uploadedUrl = res.data?.icon_url
+      if (uploadedUrl) {
+        setCustomIcons((prev) => {
+          const next = prev.includes(uploadedUrl)
+            ? prev
+            : [uploadedUrl, ...prev]
+          writeStoredCustomIcons(next)
+          return next
+        })
+        setCfg((c) => ({ ...c, icon_url: uploadedUrl }))
+        invalidateCache(`/api/keys/${selectedBotId}/widget-config/`)
+        toast.success('Custom icon uploaded and selected!')
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to upload custom icon')
+    } finally {
+      setUploadingIcon(false)
+    }
+  }
+
+  const handleDeleteCustomIcon = (url) => {
+    setCustomIcons((prev) => {
+      const next = prev.filter((item) => item !== url)
+      writeStoredCustomIcons(next)
+      return next
+    })
+    setCfg((c) => (c.icon_url === url ? { ...c, icon_url: null } : c))
+    toast.success('Custom icon removed')
+  }
 
   const selectedBot = bots.find((b) => String(b.id) === String(selectedBotId))
 
@@ -199,27 +283,121 @@ function WidgetStudioInner() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium mb-1.5">
-                      Launcher Avatar Emoji
-                    </label>
-                    <div className="flex flex-wrap gap-2">
-                      {['🤖', '💬', '⚡', '💼', '🛡️', '📚'].map((em) => (
-                        <button
-                          key={em}
-                          type="button"
-                          onClick={() =>
-                            setCfg((c) => ({ ...c, icon_emoji: em }))
-                          }
-                          className={`w-10 h-10 rounded-lg text-lg border flex items-center justify-center ${
-                            cfg.icon_emoji === em
-                              ? 'border-[#2563EB] bg-[#2563EB]/10'
-                              : 'border-[#E2E8F0] dark:border-[#232730]'
-                          }`}
-                        >
-                          {em}
-                        </button>
-                      ))}
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <label className="block text-xs font-medium">
+                        Launcher Avatar &amp; Custom Icon
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#2563EB]/10 hover:bg-[#2563EB]/20 text-[#2563EB] dark:text-[#60A5FA] text-[11px] font-semibold cursor-pointer transition-colors">
+                        {uploadingIcon ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            Uploading...
+                          </>
+                        ) : (
+                          <>
+                            <Upload className="w-3.5 h-3.5" />
+                            Upload Your Icon
+                          </>
+                        )}
+                        <input
+                          type="file"
+                          disabled={uploadingIcon || !selectedBotId}
+                          accept=".png,.jpg,.jpeg,.gif,.webp,.svg"
+                          onChange={handleUploadIcon}
+                          className="hidden"
+                        />
+                      </label>
                     </div>
+                    <div className="flex flex-wrap gap-2">
+                      {DEFAULT_EMOJIS.map((em) => {
+                        const isSelected = !cfg.icon_url && cfg.icon_emoji === em
+                        return (
+                          <button
+                            key={em}
+                            type="button"
+                            onClick={() =>
+                              setCfg((c) => ({
+                                ...c,
+                                icon_emoji: em,
+                                icon_url: null,
+                              }))
+                            }
+                            className={`w-10 h-10 rounded-lg text-lg border flex items-center justify-center transition-colors ${
+                              isSelected
+                                ? 'border-[#2563EB] bg-[#2563EB]/10 ring-1 ring-[#2563EB]'
+                                : 'border-[#E2E8F0] dark:border-[#232730] hover:border-[#2563EB]/50'
+                            }`}
+                          >
+                            {em}
+                          </button>
+                        )
+                      })}
+
+                      {customIcons.map((url) => {
+                        const isSelected = cfg.icon_url === url
+                        return (
+                          <div key={url} className="relative group">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setCfg((c) => ({ ...c, icon_url: url }))
+                              }
+                              className={`w-10 h-10 rounded-lg border overflow-hidden flex items-center justify-center p-1 transition-colors ${
+                                isSelected
+                                  ? 'border-[#2563EB] bg-[#2563EB]/10 ring-1 ring-[#2563EB]'
+                                  : 'border-[#E2E8F0] dark:border-[#232730] hover:border-[#2563EB]/50'
+                              }`}
+                              title="Select custom icon"
+                            >
+                              <img
+                                src={url}
+                                alt="Custom bot icon"
+                                className="w-full h-full object-cover rounded"
+                              />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleDeleteCustomIcon(url)
+                              }}
+                              title="Delete custom icon"
+                              aria-label="Delete custom icon"
+                              className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#DC2626] hover:bg-[#B91C1C] text-white flex items-center justify-center shadow opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+                            >
+                              <Trash2 className="w-2.5 h-2.5" />
+                            </button>
+                          </div>
+                        )
+                      })}
+                    </div>
+                    <p className="text-[11px] text-[#6B7280] mt-1.5">
+                      Choose a default emoji or upload your own PNG, JPG, SVG, or WebP icon (max 2 MB). Hover a custom icon to delete it.
+                    </p>
+
+                    {cfg.icon_url && (
+                      <label className="mt-3 p-3 rounded-lg bg-[#F8F9FA] dark:bg-[#0C0E12] border border-[#E2E8F0] dark:border-[#232730] flex items-center justify-between gap-3 text-xs cursor-pointer">
+                        <div>
+                          <span className="font-medium block">
+                            Show Circle Background Behind Icon
+                          </span>
+                          <span className="text-[11px] text-[#6B7280]">
+                            When enabled, clips the icon inside the colored circle. When unchecked, shows the icon cleanly without a background circle.
+                          </span>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={!!cfg.show_icon_bg}
+                          onChange={(e) =>
+                            setCfg((c) => ({
+                              ...c,
+                              show_icon_bg: e.target.checked,
+                            }))
+                          }
+                          className="rounded accent-[#2563EB] w-4 h-4 shrink-0"
+                        />
+                      </label>
+                    )}
                   </div>
                 </>
               )}
@@ -491,7 +669,15 @@ function WidgetStudioInner() {
                   className="px-4 py-3.5 text-white flex items-center justify-between"
                 >
                   <div className="flex items-center gap-2.5">
-                    <span className="text-lg">{cfg.icon_emoji}</span>
+                    {cfg.icon_url ? (
+                      <img
+                        src={cfg.icon_url}
+                        alt={cfg.bot_name}
+                        className="w-7 h-7 rounded-full object-cover bg-white/15 shrink-0"
+                      />
+                    ) : (
+                      <span className="text-lg">{cfg.icon_emoji}</span>
+                    )}
                     <div>
                       <div className="text-sm font-semibold leading-tight">
                         {cfg.bot_name}
@@ -585,10 +771,32 @@ function WidgetStudioInner() {
             <button
               type="button"
               onClick={() => setWidgetChatOpen(!widgetChatOpen)}
-              style={{ backgroundColor: activePrimary }}
-              className="w-12 h-12 rounded-full text-white shadow-lg flex items-center justify-center text-xl hover:scale-105 transition-transform"
+              style={
+                cfg.icon_url && !cfg.show_icon_bg
+                  ? { backgroundColor: 'transparent' }
+                  : { backgroundColor: activePrimary }
+              }
+              className={`w-12 h-12 flex items-center justify-center hover:scale-105 transition-transform ${
+                cfg.icon_url
+                  ? cfg.show_icon_bg
+                    ? 'rounded-full shadow-lg overflow-hidden p-0'
+                    : 'bg-transparent overflow-visible p-0'
+                  : 'rounded-full text-white shadow-lg text-xl'
+              }`}
             >
-              {cfg.icon_emoji}
+              {cfg.icon_url ? (
+                <img
+                  src={cfg.icon_url}
+                  alt={cfg.bot_name}
+                  className={
+                    cfg.show_icon_bg
+                      ? 'w-full h-full object-cover rounded-full'
+                      : 'w-12 h-12 object-contain'
+                  }
+                />
+              ) : (
+                cfg.icon_emoji
+              )}
             </button>
           </div>
         </div>

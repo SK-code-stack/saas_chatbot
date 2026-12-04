@@ -36,6 +36,120 @@ export default function ChattiAssistantWidget() {
   const resetTimerRef = useRef(null)
   const endRef = useRef(null)
 
+  // Dragging state (null = default bottom-right; { x, y } = custom viewport coords)
+  const [dragPos, setDragPos] = useState(null)
+  const [isDragging, setIsDragging] = useState(false)
+  const buttonRef = useRef(null)
+  const dragMetaRef = useRef({
+    active: false,
+    didDrag: false,
+    startX: 0,
+    startY: 0,
+    origX: 0,
+    origY: 0,
+    btnW: 96,
+    btnH: 118,
+  })
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const clampToViewport = () => {
+      setDragPos((prev) => {
+        if (!prev) return prev
+        const rect = buttonRef.current?.getBoundingClientRect()
+        const w = rect?.width || 96
+        const h = rect?.height || 118
+        const maxX = Math.max(8, window.innerWidth - w - 8)
+        const maxY = Math.max(72, window.innerHeight - h - 8)
+        return {
+          x: Math.min(Math.max(8, prev.x), maxX),
+          y: Math.min(Math.max(72, prev.y), maxY),
+        }
+      })
+    }
+    window.addEventListener('resize', clampToViewport, { passive: true })
+    return () => window.removeEventListener('resize', clampToViewport)
+  }, [])
+
+  const handlePointerDown = (e) => {
+    if (e.button !== undefined && e.button !== 0) return
+    const el = buttonRef.current
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    dragMetaRef.current = {
+      active: true,
+      didDrag: false,
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: rect.left,
+      origY: rect.top,
+      btnW: rect.width,
+      btnH: rect.height,
+    }
+
+    const onPointerMove = (moveEvent) => {
+      const m = dragMetaRef.current
+      if (!m.active) return
+      const dx = moveEvent.clientX - m.startX
+      const dy = moveEvent.clientY - m.startY
+      if (!m.didDrag && Math.hypot(dx, dy) > 6) {
+        m.didDrag = true
+        setIsDragging(true)
+      }
+      if (m.didDrag) {
+        const maxX = Math.max(8, window.innerWidth - m.btnW - 8)
+        const maxY = Math.max(72, window.innerHeight - m.btnH - 8)
+        const nextX = Math.min(Math.max(8, m.origX + dx), maxX)
+        const nextY = Math.min(Math.max(72, m.origY + dy), maxY)
+        setDragPos({ x: nextX, y: nextY })
+      }
+    }
+
+    const onPointerUp = () => {
+      const m = dragMetaRef.current
+      m.active = false
+      setIsDragging(false)
+      window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('pointerup', onPointerUp)
+      window.removeEventListener('pointercancel', onPointerUp)
+    }
+
+    window.addEventListener('pointermove', onPointerMove)
+    window.addEventListener('pointerup', onPointerUp)
+    window.addEventListener('pointercancel', onPointerUp)
+  }
+
+  const handleLauncherClick = () => {
+    if (dragMetaRef.current.didDrag) {
+      dragMetaRef.current.didDrag = false
+      return
+    }
+    setIsOpen((prev) => !prev)
+  }
+
+  const getChatWindowStyle = () => {
+    if (!dragPos || typeof window === 'undefined') return undefined
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    const chatW = Math.min(350, vw - 32)
+    const chatH = Math.min(470, vh - 128)
+    const btnW = dragMetaRef.current.btnW || 96
+    const btnH = dragMetaRef.current.btnH || 118
+
+    // Center/align near robot horizontally, clamped inside viewport
+    let left = dragPos.x + btnW - chatW
+    left = Math.min(Math.max(16, left), Math.max(16, vw - chatW - 16))
+
+    // Prefer opening above the robot; open below if not enough room above
+    let top = dragPos.y - chatH - 10
+    if (top < 74) {
+      top = dragPos.y + btnH + 10
+    }
+    top = Math.min(Math.max(74, top), Math.max(74, vh - chatH - 16))
+
+    return { left: `${left}px`, top: `${top}px`, right: 'auto', bottom: 'auto' }
+  }
+
   const updateFlightState = (next, instant = false) => {
     flightStateRef.current = next
     setInstantReset(instant)
@@ -186,7 +300,10 @@ export default function ChattiAssistantWidget() {
       {/* Floating Chat Window */}
       {isOpen && (
         <div
-          className={`fixed bottom-[92px] sm:bottom-[104px] right-4 sm:right-5 z-50 w-[min(350px,calc(100vw-32px))] h-[min(450px,calc(100dvh-120px))] sm:h-[min(470px,calc(100dvh-128px))] rounded-2xl shadow-2xl border flex flex-col overflow-hidden transition-colors ${
+          style={getChatWindowStyle()}
+          className={`fixed ${
+            dragPos ? '' : 'bottom-[92px] sm:bottom-[104px] right-4 sm:right-5'
+          } z-50 w-[min(350px,calc(100vw-32px))] h-[min(450px,calc(100dvh-120px))] sm:h-[min(470px,calc(100dvh-128px))] rounded-2xl shadow-2xl border flex flex-col overflow-hidden transition-colors ${
             darkMode
               ? 'bg-[#14171D] border-[#232730] text-[#F3F4F6]'
               : 'bg-white border-[#E2E8F0] text-[#111827]'
@@ -306,14 +423,25 @@ export default function ChattiAssistantWidget() {
         </div>
       )}
 
-      {/* 3D Robot Floating Launcher with Animated Glowing Purple Fire Thruster */}
+      {/* 3D Robot Floating Launcher with Animated Glowing Purple Fire Thruster (Draggable) */}
       <button
+        ref={buttonRef}
         type="button"
-        onClick={() => setIsOpen((prev) => !prev)}
-        title={isOpen ? 'Close Chatti Assistant' : 'Chat with Chatti Assistant'}
+        onPointerDown={handlePointerDown}
+        onClick={handleLauncherClick}
+        style={
+          dragPos
+            ? { left: `${dragPos.x}px`, top: `${dragPos.y}px`, right: 'auto', bottom: 'auto' }
+            : undefined
+        }
+        title={isOpen ? 'Close Chatti Assistant' : 'Drag or click to chat with Chatti Assistant'}
         aria-label="Toggle Chatti Assistant"
-        className={`group fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-50 w-[84px] h-[106px] sm:w-[96px] sm:h-[118px] bg-transparent border-0 p-0 flex flex-col items-center justify-start focus:outline-none cursor-pointer will-change-transform ${
-          instantReset
+        className={`group fixed ${
+          dragPos ? '' : 'bottom-3 right-3 sm:bottom-4 sm:right-4'
+        } z-50 w-[84px] h-[106px] sm:w-[96px] sm:h-[118px] bg-transparent border-0 p-0 flex flex-col items-center justify-start focus:outline-none touch-none select-none will-change-transform ${
+          isDragging ? 'cursor-grabbing' : 'cursor-grab'
+        } ${
+          instantReset || isDragging
             ? 'transition-none'
             : flightState === 'flying-away'
             ? 'transition-all duration-700 ease-in'
@@ -341,7 +469,7 @@ export default function ChattiAssistantWidget() {
           <div
             aria-hidden="true"
             className={`relative -mt-[14px] sm:-mt-[16px] z-0 flex flex-col items-center pointer-events-none transition-transform duration-200 ${
-              flightState === 'flying-away'
+              flightState === 'flying-away' || isDragging
                 ? 'scale-y-150 scale-x-110'
                 : 'group-hover:scale-y-125'
             }`}

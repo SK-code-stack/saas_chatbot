@@ -64,6 +64,7 @@
     force_dark_mode: false,
     allow_user_toggle: true,
     icon_url: null,
+    show_icon_bg: false,
     icon_emoji: '💬',
     position: 'bottom-right',
   };
@@ -193,6 +194,11 @@
       #saas-chat-bubble.wg-pos-right { right: 20px; }
       #saas-chat-bubble.wg-pos-left { left: 20px; }
       #saas-chat-bubble:hover { transform: scale(1.08); box-shadow: 0 6px 24px rgba(0,0,0,0.3); }
+      #saas-chat-bubble.wg-icon-withbg { overflow: hidden; padding: 0; }
+      #saas-chat-bubble.wg-icon-withbg img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+      #saas-chat-bubble.wg-icon-nobg { background: transparent !important; box-shadow: none !important; border-radius: 0; overflow: visible; padding: 0; }
+      #saas-chat-bubble.wg-icon-nobg:hover { box-shadow: none !important; }
+      #saas-chat-bubble.wg-icon-nobg img { width: 54px; height: 54px; object-fit: contain; border-radius: 0; display: block; }
       #saas-chat-bubble img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
 
       #saas-chat-box {
@@ -223,6 +229,7 @@
           width: 48px; height: 48px;
           font-size: 22px;
         }
+        #saas-chat-bubble.wg-icon-nobg img { width: 48px; height: 48px; }
         #saas-chat-bubble.wg-pos-right { right: 16px; }
         #saas-chat-bubble.wg-pos-left { left: 16px; }
         #saas-chat-box {
@@ -322,6 +329,9 @@
   // ── Build HTML ─────────────────────────────────────────────────────────
   function buildWidget() {
     const posClass = config.position === 'bottom-left' ? 'wg-pos-left' : 'wg-pos-right';
+    const iconModeClass = config.icon_url
+      ? (config.show_icon_bg ? 'wg-icon-withbg' : 'wg-icon-nobg')
+      : '';
     const iconHtml = config.icon_url
       ? `<img src="${config.icon_url}" alt="${config.bot_name}" />`
       : config.icon_emoji;
@@ -329,7 +339,7 @@
     const root = document.createElement('div');
     root.id = 'saas-widget-root';
     root.innerHTML = `
-      <button id="saas-chat-bubble" class="${posClass}" title="Chat with ${config.bot_name}">
+      <button id="saas-chat-bubble" class="${posClass} ${iconModeClass}" title="Chat with ${config.bot_name}">
         ${iconHtml}
       </button>
       <div id="saas-chat-box" class="${posClass}">
